@@ -74,13 +74,21 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Start the audio thread. It builds the streams it can and reports what it
-    /// could not; nothing here fails hard, because an unassigned mixer is still
-    /// a usable window.
+    /// Start the audio thread with the automatic default wiring.
     pub fn start() -> Engine {
-        let mix = Arc::new(Mixer::default());
+        Engine::start_with(auto_config())
+    }
+
+    /// Start the audio thread with an explicit initial wiring.
+    pub fn start_with(initial: Config) -> Engine {
+        Engine::start_with_mixer(Arc::new(Mixer::default()), initial)
+    }
+
+    /// Start the audio thread around an existing [`Mixer`] and [`Config`], so
+    /// saved settings can be restored before any streams open.
+    pub fn start_with_mixer(mix: Arc<Mixer>, initial: Config) -> Engine {
         let status = Arc::new(Mutex::new(Status::default()));
-        let config = Arc::new(Mutex::new(auto_config()));
+        let config = Arc::new(Mutex::new(initial));
         let (tx, rx) = mpsc::channel();
 
         let thread_mix = Arc::clone(&mix);
@@ -180,6 +188,12 @@ fn run(rx: Receiver<Msg>, mix: Arc<Mixer>, status: Arc<Mutex<Status>>, config: A
         }
     }
 
+    for strip in 0..STRIPS {
+        mix.clear_strip_peak(strip);
+    }
+    for bus in 0..BUSES {
+        mix.clear_bus_peak(bus);
+    }
     if let Ok(mut slot) = status.lock() {
         slot.running = false;
         slot.inputs.clear();
@@ -259,6 +273,7 @@ fn build(
     for strip in 0..STRIPS {
         let name = config.strip_device[strip].trim();
         if name.is_empty() {
+            mix.clear_strip_peak(strip);
             continue;
         }
         let state = Capture {
@@ -266,6 +281,7 @@ fn build(
             ring: Arc::clone(&rings[strip]),
             mix: Arc::clone(mix),
             shape: Shape::default(),
+            chain: StripChain::default(),
         };
         match open_input(&inputs, name, state) {
             Ok(stream) => {
@@ -273,6 +289,7 @@ fn build(
                 streams.push(stream);
             }
             Err(reason) => {
+                mix.clear_strip_peak(strip);
                 next.missing.push(name.to_string());
                 next.errors.push(format!("input {strip}: {reason}"));
             }
@@ -282,6 +299,7 @@ fn build(
     for bus in 0..BUSES {
         let name = config.bus_device[bus].trim();
         if name.is_empty() {
+            mix.clear_bus_peak(bus);
             continue;
         }
         let state = BusStream {
@@ -289,12 +307,12 @@ fn build(
             mix: Arc::clone(mix),
             rings: rings.to_vec(),
             readers: std::array::from_fn(|_| Reader::idle()),
-            chain: Default::default(),
             strip_level: [0.0; STRIPS],
             bus_level: 0.0,
             scratch: vec![Vec::new(); STRIPS],
             mixbuf: Vec::new(),
             limit: Limiter::new(),
+            rate: RATE,
             step: 1.0,
         };
         match open_output(&outputs, name, state) {
@@ -303,6 +321,7 @@ fn build(
                 streams.push(stream);
             }
             Err(reason) => {
+                mix.clear_bus_peak(bus);
                 next.missing.push(name.to_string());
                 next.errors.push(format!("output {bus}: {reason}"));
             }
@@ -391,10 +410,14 @@ fn open_output(devices: &[cpal::Device], name: &str, mut bus: BusStream) -> Resu
     let mut config: StreamConfig = supported.config();
     config.buffer_size = small_buffer(&supported);
     let channels = config.channels as usize;
-    let rate = config.sample_rate.0 as f64;
+    let device_rate = config.sample_rate.0.max(1);
+    let rate = device_rate as f64;
     // Bus streams read 48 kHz rings, so a device at another rate steps by the
-    // ratio instead of resampling a separate copy of everything.
+    // ratio instead of resampling a separate copy of everything. The bus
+    // limiter is tuned to the output device's actual sample rate.
+    bus.rate = device_rate;
     bus.step = RATE as f64 / rate;
+    bus.limit = Limiter::new_at(device_rate);
     let stream = match format {
         SampleFormat::F32 => build_output::<f32>(&device, &config, bus, channels),
         SampleFormat::I16 => build_output::<i16>(&device, &config, bus, channels),
@@ -439,7 +462,7 @@ where
             for (index, chunk) in data.chunks_mut(channels.max(1)).enumerate() {
                 let frame = bus.mixbuf.get(index).copied().unwrap_or([0.0, 0.0]);
                 match chunk.len() {
-                    1 => chunk[0] = T::from_sample((frame[0] + frame[1]) * 0.5),
+                    1 => chunk[0] = T::from_sample(((frame[0] + frame[1]) * 0.5).clamp(-1.0, 1.0)),
                     _ => {
                         chunk[0] = T::from_sample(frame[0].clamp(-1.0, 1.0));
                         chunk[1] = T::from_sample(frame[1].clamp(-1.0, 1.0));
@@ -496,11 +519,13 @@ struct Capture {
     ring: Arc<Ring>,
     mix: Arc<Mixer>,
     shape: Shape,
+    chain: StripChain,
 }
 
 impl Capture {
-    /// Downmix to stereo, resample to the mixing rate, publish, and report the
-    /// pre-fader peak so the strip meter reads the device, not the fader.
+    /// Downmix to stereo, resample to the 48 kHz mixing rate, run the strip's
+    /// channel chain once at 48 kHz, publish to the ring, and report the
+    /// post-trim pre-fader peak so the strip meter reflects Input Level trim.
     fn fill<T>(&mut self, data: &[T])
     where
         T: Sample + Copy,
@@ -508,55 +533,88 @@ impl Capture {
     {
         let channels = self.shape.channels;
         self.shape.input.clear();
-        self.mix.set_block(data.len() / channels.max(1));
-        let mut loudest = 0.0f32;
+        let in_frames = data.len() / channels.max(1);
+        if in_frames == 0 {
+            return;
+        }
+        self.mix.set_block(in_frames);
         for frame in data.chunks_exact(channels) {
             let stereo = match channels {
                 1 => {
                     let sample = f32::from_sample(frame[0]);
                     [sample, sample]
                 }
-                _ => [f32::from_sample(frame[0]), f32::from_sample(frame[1])],
+                2 => [f32::from_sample(frame[0]), f32::from_sample(frame[1])],
+                _ => {
+                    // Fold multi-channel capture into stereo rather than dropping
+                    // channels 2+. Even indices sum to L, odd indices sum to R.
+                    let mut left = 0.0f32;
+                    let mut right = 0.0f32;
+                    let mut left_n = 0usize;
+                    let mut right_n = 0usize;
+                    for (ch, &raw) in frame.iter().enumerate() {
+                        let s = f32::from_sample(raw);
+                        if ch % 2 == 0 {
+                            left += s;
+                            left_n += 1;
+                        } else {
+                            right += s;
+                            right_n += 1;
+                        }
+                    }
+                    [
+                        left / left_n.max(1) as f32,
+                        right / right_n.max(1) as f32,
+                    ]
+                }
             };
-            loudest = loudest.max(stereo[0].abs()).max(stereo[1].abs());
             self.shape.input.push(stereo);
         }
-        self.mix.set_strip_peak(self.strip, loudest);
 
-        if self.shape.step == 1.0 {
-            self.ring.push(&self.shape.input);
+        let buf: &mut [[f32; 2]] = if (self.shape.step - 1.0).abs() < 1e-9 {
+            &mut self.shape.input
+        } else {
+            self.shape.output.clear();
+            let input = &self.shape.input;
+            let length = input.len() as f64;
+            let mut cursor = self.shape.cursor;
+            while cursor < length - 1.0 {
+                let base = cursor.floor() as i64;
+                let fraction = (cursor - base as f64) as f32;
+                let (a, b) = if base < 0 {
+                    let prev = if self.shape.have_previous {
+                        self.shape.previous
+                    } else {
+                        input[0]
+                    };
+                    (prev, input[0])
+                } else {
+                    let idx = base as usize;
+                    (input[idx], input[idx + 1])
+                };
+                self.shape.output.push([
+                    a[0] + (b[0] - a[0]) * fraction,
+                    a[1] + (b[1] - a[1]) * fraction,
+                ]);
+                cursor += self.shape.step;
+            }
+            self.shape.cursor = cursor - length;
+            if let Some(last) = input.last().copied() {
+                self.shape.previous = last;
+                self.shape.have_previous = true;
+            }
+            &mut self.shape.output
+        };
+
+        if buf.is_empty() {
             return;
         }
-
-        self.shape.output.clear();
-        let input = &self.shape.input;
-        let mut cursor = self.shape.cursor;
-        let length = input.len() as f64;
-        while cursor + 1.0 < length {
-            let base = cursor.floor() as i64;
-            let fraction = (cursor - base as f64) as f32;
-            let a = if base < 1 {
-                if self.shape.have_previous {
-                    self.shape.previous
-                } else {
-                    input[0]
-                }
-            } else {
-                input[(base - 1) as usize]
-            };
-            let b = input[base.max(0) as usize];
-            self.shape.output.push([
-                a[0] + (b[0] - a[0]) * fraction,
-                a[1] + (b[1] - a[1]) * fraction,
-            ]);
-            cursor += self.shape.step;
-        }
-        self.shape.cursor = cursor - length;
-        if let Some(last) = input.last().copied() {
-            self.shape.previous = last;
-            self.shape.have_previous = true;
-        }
-        self.ring.push(&self.shape.output);
+        let strip = &self.mix.strips[self.strip];
+        let trimmed_peak = self.chain.apply_trim(strip, buf);
+        self.mix
+            .set_strip_peak_dt(self.strip, trimmed_peak, buf.len() as f32 / RATE as f32);
+        self.chain.process_after_trim(strip, buf);
+        self.ring.push(buf);
     }
 }
 
@@ -566,7 +624,6 @@ struct BusStream {
     mix: Arc<Mixer>,
     rings: Vec<Arc<Ring>>,
     readers: [Reader; STRIPS],
-    chain: [StripChain; STRIPS],
     strip_level: [f32; STRIPS],
     bus_level: f32,
     scratch: Vec<Vec<[f32; 2]>>,
@@ -574,6 +631,7 @@ struct BusStream {
     /// The ceiling, after the bus gain. One per output stream, so a bus nobody
     /// is driving never touches another one's gain.
     limit: Limiter,
+    rate: u32,
     step: f64,
 }
 
@@ -590,9 +648,11 @@ impl BusStream {
             let strip = &self.mix.strips[index];
             let audible =
                 strip.routed_to(self.bus) && !strip.mute() && (!soloing || strip.solo());
-            if !audible {
-                // No read means no advance; on the next audible block the
-                // reader clamps to the live edge by itself.
+            let from = self.strip_level[index];
+            if !audible && from <= 1e-5 {
+                // Reset the reader so unmuting or re-routing jumps cleanly to
+                // the live edge instead of replaying stale ring audio.
+                self.readers[index].reset();
                 self.strip_level[index] = 0.0;
                 continue;
             }
@@ -601,14 +661,19 @@ impl BusStream {
             buffer.clear();
             buffer.resize(frames, [0.0; 2]);
             self.readers[index].pull(&self.rings[index], frames, self.step, buffer);
-            // Gate, low cut, bands and compressor, in that order.
-            self.chain[index].process(strip, buffer);
 
-            let target = mixer::to_linear(strip.gain());
-            let from = self.strip_level[index];
+            let target = if audible {
+                mixer::to_linear(strip.gain())
+            } else {
+                0.0
+            };
+            // Fade-out on mute/unroute uses a short 64-frame (~1.3 ms) ramp so
+            // it is click-free while still flushing the bus limiter's look-ahead
+            // within the same block.
+            let ramp_len = if target == 0.0 { frames.min(64) } else { frames } as f32;
             let mono = strip.mono();
             for (position, frame) in buffer.iter().enumerate() {
-                let weight = (position + 1) as f32 / frames as f32;
+                let weight = ((position + 1) as f32 / ramp_len).min(1.0);
                 let gain = from + (target - from) * weight;
                 let mut sample = *frame;
                 if mono {
@@ -619,6 +684,9 @@ impl BusStream {
                 self.mixbuf[position][1] += sample[1] * gain;
             }
             self.strip_level[index] = target;
+            if !audible {
+                self.readers[index].reset();
+            }
         }
 
         let bus = &self.mix.buses[self.bus];
@@ -656,7 +724,8 @@ impl BusStream {
         // driven. Switched off, nothing is holding the bus down however far it
         // is driven, so the lamp is given nothing to light on.
         let held = if limit_on { entering } else { 0.0 };
-        self.mix.set_bus_peak(self.bus, entering, held);
+        let dt = frames as f32 / self.rate.max(1) as f32;
+        self.mix.set_bus_peak_dt(self.bus, entering, held, dt);
     }
 }
 
@@ -1071,12 +1140,12 @@ mod tests {
             mix: Arc::clone(&mix),
             rings: rings.clone(),
             readers: std::array::from_fn(|_| Reader::idle()),
-            chain: Default::default(),
             strip_level: [0.0; STRIPS],
             bus_level: 0.0,
             scratch: vec![Vec::new(); STRIPS],
             mixbuf: Vec::new(),
             limit: Limiter::new(),
+            rate: RATE,
             step: 1.0,
         };
 
@@ -1133,12 +1202,12 @@ mod tests {
             mix: Arc::clone(&mix),
             rings: rings.clone(),
             readers: std::array::from_fn(|_| Reader::idle()),
-            chain: Default::default(),
             strip_level: [0.0; STRIPS],
             bus_level: 0.0,
             scratch: vec![Vec::new(); STRIPS],
             mixbuf: Vec::new(),
             limit: Limiter::new(),
+            rate: RATE,
             step: 1.0,
         };
 
@@ -1179,12 +1248,12 @@ mod tests {
             mix: Arc::clone(&mix),
             rings: rings.clone(),
             readers: std::array::from_fn(|_| Reader::idle()),
-            chain: Default::default(),
             strip_level: [0.0; STRIPS],
             bus_level: 0.0,
             scratch: vec![Vec::new(); STRIPS],
             mixbuf: Vec::new(),
             limit: Limiter::new(),
+            rate: RATE,
             step: 1.0,
         };
 
@@ -1294,5 +1363,93 @@ mod tests {
         assert!(!status.running);
         assert_eq!(status.missing.len(), 1, "the one assignment that cannot open");
         assert!(status.errors.iter().any(|e| e.contains("not an output device")));
+    }
+
+    #[test]
+    fn capture_resampler_is_monotonic_across_callbacks() {
+        let mix = Arc::new(Mixer::default());
+        let ring = Arc::new(Ring::new(2));
+        let mut capture = Capture {
+            strip: 0,
+            ring: Arc::clone(&ring),
+            mix: Arc::clone(&mix),
+            shape: Shape::new(44_100, 2),
+            chain: StripChain::default(),
+        };
+
+        // Feed 5 consecutive 44.1 kHz callbacks of a strictly increasing ramp.
+        let mut counter = 0usize;
+        for _ in 0..5 {
+            let mut block = Vec::with_capacity(441 * 2);
+            for _ in 0..441 {
+                let v = counter as f32 * 1e-4;
+                block.push(v);
+                block.push(v);
+                counter += 1;
+            }
+            capture.fill(&block);
+        }
+
+        let mut reader = Reader::idle();
+        let mut out = vec![[0.0f32; 2]; 1_000];
+        reader.pull(&ring, 1_000, 1.0, &mut out);
+        // Verify strictly non-decreasing across every callback boundary.
+        let non_zero: Vec<f32> = out.iter().map(|f| f[0]).filter(|&v| v > 0.0).collect();
+        assert!(non_zero.len() > 200, "expected resampled frames");
+        for pair in non_zero.windows(2) {
+            assert!(
+                pair[1] >= pair[0] - 1e-6,
+                "resampler stepped backwards across callback boundary: {} -> {}",
+                pair[0],
+                pair[1]
+            );
+        }
+    }
+
+    #[test]
+    fn unmuting_a_strip_jumps_to_live_edge() {
+        let mix = Arc::new(Mixer::default());
+        let rings: Vec<Arc<Ring>> = (0..STRIPS).map(|_| Arc::new(Ring::new(2))).collect();
+        rings[0].push(&vec![[0.2f32, 0.2]; 4_800]);
+        mix.strips[0].set_routed(0, true);
+        mix.buses[0].set_limit(false);
+
+        let mut bus = BusStream {
+            bus: 0,
+            mix: Arc::clone(&mix),
+            rings: rings.clone(),
+            readers: std::array::from_fn(|_| Reader::idle()),
+            strip_level: [0.0; STRIPS],
+            bus_level: 0.0,
+            scratch: vec![Vec::new(); STRIPS],
+            mixbuf: Vec::new(),
+            limit: Limiter::new(),
+            rate: RATE,
+            step: 1.0,
+        };
+
+        bus.render(480);
+        bus.render(480);
+        assert!((bus.mixbuf.last().unwrap()[0] - 0.2).abs() < 0.01);
+
+        // Mute the strip: one block ramps down to 0, next block is silent.
+        mix.strips[0].set_mute(true);
+        bus.render(480);
+        assert!(bus.mixbuf.last().unwrap()[0].abs() < 1e-5);
+        bus.render(480);
+        assert!(mixer::peak(&bus.mixbuf) < 1e-6);
+
+        // While muted (< 2.7s, well under ring capacity), push new audio at 0.8.
+        rings[0].push(&vec![[0.8f32, 0.8]; 24_000]);
+
+        // Unmute: must jump to the live 0.8 audio, not replay stale 0.2 audio.
+        mix.strips[0].set_mute(false);
+        bus.render(480);
+        bus.render(480);
+        let level = bus.mixbuf.last().unwrap()[0];
+        assert!(
+            (level - 0.8).abs() < 0.02,
+            "unmuting replayed stale audio instead of live edge: got {level}"
+        );
     }
 }

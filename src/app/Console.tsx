@@ -34,7 +34,7 @@ type ConsoleApi = {
   editDynamics: (strip: number) => void;
   /** Programs playing into each virtual input, from Windows audio sessions. */
   apps: VirtualInput[];
-  setApp: (pid: number, patch: { volume?: number; mute?: boolean }) => void;
+  setApp: (strip: number, pid: number, patch: { volume?: number; mute?: boolean }) => void;
 };
 
 const ConsoleContext = createContext<ConsoleApi | null>(null);
@@ -383,7 +383,7 @@ function VirtualColumn({ strip }: { strip: Strip }) {
         </div>
       </section>
 
-      <AppList apps={playing} assigned={Boolean(strip.device)} />
+      <AppList strip={strip.index} apps={playing} assigned={Boolean(strip.device)} />
 
       <FaderBlock strip={strip} />
       <MiniRow strip={strip} />
@@ -409,7 +409,15 @@ function VirtualColumn({ strip }: { strip: Strip }) {
  * program was on the cable and had no control at all; the panel scrolls instead
  * of hiding rows, and says so when the cable has nothing on it.
  */
-function AppList({ apps, assigned }: { apps: AppSession[]; assigned: boolean }) {
+function AppList({
+  strip,
+  apps,
+  assigned,
+}: {
+  strip: number;
+  apps: AppSession[];
+  assigned: boolean;
+}) {
   if (!assigned) return null;
 
   return (
@@ -421,13 +429,13 @@ function AppList({ apps, assigned }: { apps: AppSession[]; assigned: boolean }) 
       {apps.length === 0 ? (
         <p className="strip__apps-empty">Nothing playing</p>
       ) : (
-        apps.map((app) => <AppRow key={app.pid} app={app} />)
+        apps.map((app) => <AppRow key={app.pid} strip={strip} app={app} />)
       )}
     </section>
   );
 }
 
-function AppRow({ app }: { app: AppSession }) {
+function AppRow({ strip, app }: { strip: number; app: AppSession }) {
   const { setApp } = useConsole();
   const [volume, setVolume] = useState(app.volume);
   const holding = useRef(false);
@@ -447,7 +455,7 @@ function AppRow({ app }: { app: AppSession }) {
         className="app-row__mute"
         aria-pressed={app.mute}
         aria-label={`Mute ${app.name}`}
-        onClick={() => setApp(app.pid, { mute: !app.mute })}
+        onClick={() => setApp(strip, app.pid, { mute: !app.mute })}
       >
         M
       </button>
@@ -473,7 +481,7 @@ function AppRow({ app }: { app: AppSession }) {
           // A keyboard move is not a hold: only a pointer down to pointer up is,
           // or the row would stop following Windows after one arrow key.
           setVolume(next);
-          setApp(app.pid, { volume: next });
+          setApp(strip, app.pid, { volume: next });
         }}
       />
     </div>

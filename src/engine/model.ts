@@ -50,7 +50,6 @@ export type Strip = {
   routes: boolean[];
   /** Eight-channel position switches: Front, Rear, Center, LFE. */
   position: boolean[];
-  mc: boolean;
   comp: number;
   gate: number;
   eq: boolean;
@@ -192,15 +191,20 @@ export const busParam = (bus: number, field: string) => `Bus[${bus}].${field}`;
 export function cableKey(name: string): string | null {
   if (!name) return null;
   const body = name.split("(")[0].trim().toLowerCase();
-  if (!body.startsWith("cable")) return null;
+  const compact = body.replace(/\s+/g, "");
+  if (!compact.startsWith("cable")) return null;
   const suffixes: [string, string][] = [
-    [" input", ""],
-    [" output", ""],
-    [" in 16 ch", " 16ch"],
-    [" out 16 ch", " 16ch"],
+    ["in16ch", " 16ch"],
+    ["out16ch", " 16ch"],
+    ["input", ""],
+    ["output", ""],
   ];
   for (const [suffix, mark] of suffixes) {
-    if (body.endsWith(suffix)) return body.slice(0, -suffix.length) + mark;
+    if (compact.endsWith(suffix)) {
+      const stem = compact.slice(0, -suffix.length);
+      if (!stem.startsWith("cable")) return null;
+      return stem + mark;
+    }
   }
   return null;
 }
@@ -304,7 +308,6 @@ export function applyParam(snapshot: Snapshot, name: string, value: number): boo
       Solo: () => (strip.solo = on),
       Mono: () => (strip.mono = on),
       Comp: (v) => (strip.comp = v),
-      MC: () => (strip.mc = on),
       Gate: (v) => (strip.gate = v),
       "EQ.on": () => (strip.eq = on),
       Pan_x: (v) => (strip.pan = v),

@@ -19,6 +19,7 @@ const VOICE_COMP = {
   attack: 10,
   release: 150,
   knee: 6,
+  gain_in: 0,
   gain_out: 3,
 };
 
@@ -48,7 +49,7 @@ export function DynamicsDialog({ strip, write, onClose }: Props) {
   const gateOn = (strip?.gate ?? 0) >= 0.5;
   const compOn = (strip?.comp ?? 0) >= 0.5;
   const amount = strip?.denoiser ?? 0;
-  const denoiseOn = amount > 0;
+  const denoiseOn = amount > 0.005;
 
   const onVoice =
     gate !== null &&
@@ -65,6 +66,7 @@ export function DynamicsDialog({ strip, write, onClose }: Props) {
     comp.attack === VOICE_COMP.attack &&
     comp.release === VOICE_COMP.release &&
     comp.knee === VOICE_COMP.knee &&
+    comp.gain_in === VOICE_COMP.gain_in &&
     comp.gain_out === VOICE_COMP.gain_out;
 
   const voice = () => {
@@ -304,13 +306,23 @@ export function DynamicsDialog({ strip, write, onClose }: Props) {
               onChange={(value) => set("Comp.Knee", value)}
             />
             <Slider
+              label="Input"
+              note="level into the compressor"
+              value={comp.gain_in}
+              min={-12}
+              max={12}
+              step={0.5}
+              format={trimDb}
+              onChange={(value) => set("Comp.GainIn", value)}
+            />
+            <Slider
               label="Makeup"
               note="level handed back after"
               value={comp.gain_out}
               min={-12}
               max={24}
               step={0.5}
-              format={db}
+              format={trimDb}
               onChange={(value) => set("Comp.GainOut", value)}
             />
           </div>

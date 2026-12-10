@@ -111,7 +111,6 @@ function initialSnapshot(): Snapshot {
     mono: false,
     routes: ROUTES.map((route) => route === "A1"),
     position: [false, false, false, false],
-    mc: false,
     // The engine seeds the voice chain (EQ, gate and compressor) on the
     // hardware inputs; the virtual ones start switched out, because they are
     // carrying other programs already.
@@ -180,7 +179,7 @@ function applyScriptToMock(script: string): boolean {
 function mockLevels(): Levels {
   const t = performance.now() / 1000;
   const strips = mock.strips.map((strip, i) => {
-    if (strip.mute || !strip.device) return 0;
+    if (!strip.device) return 0;
     const activity = 0.12 + 0.55 * Math.abs(Math.sin(t * 0.9 + i * 1.37) * Math.sin(t * 0.31 + i));
     return strip.index === 0 ? activity : activity * 0.4;
   });
@@ -365,8 +364,12 @@ export const engine = {
   },
 
   /** Per-application volume and mute, on the program's own audio session. */
-  setAppAudio(pid: number, patch: { volume?: number; mute?: boolean }): Promise<boolean> {
+  setAppAudio(
+    pid: number,
+    patch: { volume?: number; mute?: boolean },
+    strip?: number,
+  ): Promise<boolean> {
     if (isPreview) return Promise.resolve(true);
-    return invoke<boolean>("set_app_audio", { pid, ...patch });
+    return invoke<boolean>("set_app_audio", { pid, strip, ...patch });
   },
 };

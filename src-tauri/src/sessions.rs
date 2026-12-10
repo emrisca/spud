@@ -11,7 +11,7 @@
 //! as long as its session does — quit the program and it is gone on the next
 //! poll, with nothing to clean up.
 
-use crate::audio::cable_key;
+use crate::audio::{cable_key, same_cable};
 use crate::mixer::STRIPS;
 use crate::state::FIRST_VIRTUAL;
 use serde::Serialize;
@@ -152,18 +152,25 @@ fn sessions_on(device: &IMMDevice) -> Vec<AppSession> {
                 }
             };
 
-            out.push(AppSession {
-                pid,
-                name,
-                volume,
-                mute,
-                playing: state == AudioSessionStateActive,
-            });
+            if let Some(existing) = out.iter_mut().find(|row: &&mut AppSession| row.pid == pid) {
+                existing.playing |= state == AudioSessionStateActive;
+                if state == AudioSessionStateActive {
+                    existing.volume = volume;
+                    existing.mute = mute;
+                }
+            } else {
+                out.push(AppSession {
+                    pid,
+                    name,
+                    volume,
+                    mute,
+                    playing: state == AudioSessionStateActive,
+                });
+            }
         }
     }
 
     out.sort_by(|a, b| b.playing.cmp(&a.playing).then_with(|| a.name.cmp(&b.name)));
-    out.dedup_by(|a, b| a.pid == b.pid && a.name == b.name);
     out
 }
 
@@ -213,13 +220,24 @@ pub fn virtual_inputs(strips: &[String; STRIPS]) -> Vec<VirtualInput> {
     out
 }
 
-/// Set volume and/or mute for every session belonging to `pid`.
-pub fn set_app(pid: u32, volume: Option<f32>, mute: Option<bool>) -> bool {
+/// Set volume and/or mute for every session belonging to `pid` on `target_cable`
+/// (or on any virtual cable when `target_cable` is `None`).
+pub fn set_app(
+    pid: u32,
+    volume: Option<f32>,
+    mute: Option<bool>,
+    target_cable: Option<&str>,
+) -> bool {
     init_com();
     let mut touched = false;
     for (device, name) in render_endpoints() {
         if cable_key(&name).is_none() {
             continue;
+        }
+        if let Some(target) = target_cable {
+            if !target.trim().is_empty() && !same_cable(&name, target) {
+                continue;
+            }
         }
         unsafe {
             let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else {

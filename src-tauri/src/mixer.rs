@@ -449,8 +449,17 @@ impl BusParams {
 }
 
 /// A decaying peak, held as an `f32` in an atomic.
-fn publish_peak(slot: &AtomicU32, block_peak: f32) {
-    let decayed = float(slot.load(RELAXED)) * 0.82;
+///
+/// The decay time constant (50 ms, which is ~0.82 per 10 ms block) is scaled
+/// by the callback duration so meters fall at the same visual rate regardless
+/// of the device's buffer size or sample rate.
+fn publish_peak(slot: &AtomicU32, block_peak: f32, dt_secs: f32) {
+    let decay = if dt_secs > 0.0 {
+        (-dt_secs / 0.05).exp()
+    } else {
+        0.82
+    };
+    let decayed = float(slot.load(RELAXED)) * decay;
     let next = block_peak.max(decayed).clamp(0.0, 4.0);
     slot.store(bits(next), RELAXED);
 }
@@ -486,8 +495,18 @@ impl Mixer {
     }
 
     pub fn set_strip_peak(&self, strip: usize, value: f32) {
+        self.set_strip_peak_dt(strip, value, 0.01);
+    }
+
+    pub fn set_strip_peak_dt(&self, strip: usize, value: f32, dt_secs: f32) {
         if let Some(slot) = self.strip_peak.get(strip) {
-            publish_peak(slot, value);
+            publish_peak(slot, value, dt_secs);
+        }
+    }
+
+    pub fn clear_strip_peak(&self, strip: usize) {
+        if let Some(slot) = self.strip_peak.get(strip) {
+            slot.store(bits(0.0), RELAXED);
         }
     }
 
@@ -502,11 +521,24 @@ impl Mixer {
     /// called `bus_post` because the console's levels message is named that way;
     /// the value itself is not a post-limiter one.
     pub fn set_bus_peak(&self, bus: usize, value: f32, pre_ceiling: f32) {
+        self.set_bus_peak_dt(bus, value, pre_ceiling, 0.01);
+    }
+
+    pub fn set_bus_peak_dt(&self, bus: usize, value: f32, pre_ceiling: f32, dt_secs: f32) {
         if let Some(slot) = self.bus_peak.get(bus) {
-            publish_peak(slot, value);
+            publish_peak(slot, value, dt_secs);
         }
         if let Some(slot) = self.bus_post.get(bus) {
-            publish_peak(slot, pre_ceiling);
+            publish_peak(slot, pre_ceiling, dt_secs);
+        }
+    }
+
+    pub fn clear_bus_peak(&self, bus: usize) {
+        if let Some(slot) = self.bus_peak.get(bus) {
+            slot.store(bits(0.0), RELAXED);
+        }
+        if let Some(slot) = self.bus_post.get(bus) {
+            slot.store(bits(0.0), RELAXED);
         }
     }
 
@@ -658,6 +690,13 @@ impl Reader {
         }
     }
 
+    /// Forget the current read cursor so the next pull lands on the live edge.
+    /// Called when a strip goes inaudible so unmuting never replays stale audio.
+    pub fn reset(&mut self) {
+        self.position = -1.0;
+        self.started = false;
+    }
+
     /// Fill `out` from `ring`, advancing by `step` ring frames per output frame.
     ///
     /// `step` is `RATE / device_rate`. A reader that falls behind the window,
@@ -684,23 +723,44 @@ impl Reader {
             self.position = 0.0;
         }
 
+        // Gentle clock-drift servo: independent hardware clocks drift by tens
+        // of ppm. Nudge the step slightly (at most ±0.2%, inaudible) when lag
+        // wanders more than 1 ms from the target so latency neither grows to
+        // seconds nor repeatedly underruns.
+        let effective_step = if self.started && written > latency {
+            let lag = written as f64 - self.position;
+            let drift = lag - latency as f64;
+            if drift.abs() > 48.0 {
+                let ratio = 1.0 + (drift / (RATE as f64 * 2.0)).clamp(-0.002, 0.002);
+                step * ratio
+            } else {
+                step
+            }
+        } else {
+            step
+        };
+
         let mut served = 0;
         for slot in out.iter_mut().take(frames) {
             let base = self.position.floor();
-            if base + 1.0 > written as f64 {
+            let index = base as u64;
+            let fraction = (self.position - base) as f32;
+            if index >= written || (fraction > 0.0 && index + 1 >= written) {
                 // The writer has not reached us yet: hold, and do not advance,
                 // so the next callback picks up exactly where this one stopped.
                 break;
             }
-            let index = base as u64;
-            let fraction = (self.position - base) as f32;
             let a = ring.at(index);
-            let b = ring.at(index + 1);
-            *slot = [
-                a[0] + (b[0] - a[0]) * fraction,
-                a[1] + (b[1] - a[1]) * fraction,
-            ];
-            self.position += step;
+            *slot = if fraction > 0.0 {
+                let b = ring.at(index + 1);
+                [
+                    a[0] + (b[0] - a[0]) * fraction,
+                    a[1] + (b[1] - a[1]) * fraction,
+                ]
+            } else {
+                a
+            };
+            self.position += effective_step;
             served += 1;
         }
 
@@ -841,18 +901,23 @@ fn head(frames: &[[f32; 2]]) -> f32 {
     peak(&frames[..frames.len().min(64)])
 }
 
-/// A one-pole's per-frame coefficient for a time constant in milliseconds.
+/// A one-pole's per-frame coefficient for a time constant in milliseconds at `rate` Hz.
 ///
 /// Zero milliseconds is instant: the coefficient is one, so a control wound to
 /// its fastest copies the level straight through instead of dividing by zero.
 #[inline]
-fn glide(ms: f32) -> f32 {
+fn glide_at(ms: f32, rate: f32) -> f32 {
     if ms <= 0.0 {
         1.0
     } else {
         let seconds = ms / 1000.0;
-        (1.0 - (-1.0 / (seconds * RATE as f32)).exp()).clamp(0.0, 1.0)
+        (1.0 - (-1.0 / (seconds * rate.max(1.0))).exp()).clamp(0.0, 1.0)
     }
+}
+
+#[inline]
+fn glide(ms: f32) -> f32 {
+    glide_at(ms, RATE as f32)
 }
 
 /// How far above the learned floor a signal is left alone, in dB.
@@ -1095,7 +1160,7 @@ pub fn ceiling() -> f32 {
 /// rather than a clipper: a sample can never leave louder than its own `need`
 /// allows, and the gain is already down when the transient lands.
 pub struct Limiter {
-    /// The look-ahead line, in frames.
+    /// The look-ahead line, in frames (5 ms at the output device's sample rate).
     delay: Vec<[f32; 2]>,
     cursor: usize,
     /// `(frame number, gain needed)`, kept increasing in gain: the front is the
@@ -1103,9 +1168,15 @@ pub struct Limiter {
     window: VecDeque<(u64, f32)>,
     /// Frames seen so far, which names the frame leaving the delay line.
     frame: u64,
-    /// The gain being applied, smoothed on the way back up only.
+    /// Minimum-envelope gain before moving-average smoothing (smoothed on release).
+    env: f32,
+    /// Circular buffer of `env` values for O(1) click-free attack smoothing over
+    /// the look-ahead window.
+    smooth: Vec<f32>,
+    smooth_sum: f64,
+    /// The gain actually applied to the delayed frame.
     gain: f32,
-    /// Per-frame coefficient for that release.
+    /// Per-frame coefficient for release, computed at the output device's rate.
     release: f32,
     ceiling: f32,
 }
@@ -1118,13 +1189,23 @@ impl Default for Limiter {
 
 impl Limiter {
     pub fn new() -> Limiter {
+        Limiter::new_at(RATE)
+    }
+
+    /// Build a limiter tuned for `rate` Hz (5 ms look-ahead and 80 ms release).
+    pub fn new_at(rate: u32) -> Limiter {
+        let rate = rate.max(1);
+        let ahead = ((rate as u64 * 5) / 1000).max(1) as usize;
         Limiter {
-            delay: vec![[0.0; 2]; LIMIT_LOOKAHEAD.max(1)],
+            delay: vec![[0.0; 2]; ahead],
             cursor: 0,
-            window: VecDeque::with_capacity(LIMIT_LOOKAHEAD + 2),
+            window: VecDeque::with_capacity(ahead + 2),
             frame: 0,
+            env: 1.0,
+            smooth: vec![1.0; ahead],
+            smooth_sum: ahead as f64,
             gain: 1.0,
-            release: glide(LIMIT_RELEASE_MS),
+            release: glide_at(LIMIT_RELEASE_MS, rate as f32),
             ceiling: ceiling(),
         }
     }
@@ -1141,13 +1222,17 @@ impl Limiter {
     pub fn reset(&mut self) {
         self.window.clear();
         self.delay.fill([0.0; 2]);
+        self.smooth.fill(1.0);
+        self.smooth_sum = self.smooth.len() as f64;
         self.cursor = 0;
         self.frame = 0;
+        self.env = 1.0;
         self.gain = 1.0;
     }
 
     pub fn process(&mut self, frames: &mut [[f32; 2]]) {
         let ahead = self.delay.len() as u64;
+        let inv_ahead = 1.0 / self.smooth.len() as f64;
         for frame in frames.iter_mut() {
             let peak = frame[0].abs().max(frame[1].abs());
             let need = if peak > self.ceiling {
@@ -1170,12 +1255,19 @@ impl Limiter {
             }
             let required = self.window.front().map_or(1.0, |first| first.1);
 
-            // Up slowly, down at once: the release is what keeps a passage from
-            // pumping, and `required` is what keeps the ceiling.
-            self.gain += (1.0 - self.gain) * self.release;
-            if self.gain > required {
-                self.gain = required;
+            // Track the minimum envelope with smooth release, then average over
+            // the `ahead`-frame look-ahead window so gain ramps smoothly down
+            // instead of stepping in one sample before a transient. Because
+            // `env <= need` for all `ahead` frames leading up to `arrives`, the
+            // average is guaranteed `<= need` when the peak exits the delay.
+            self.env += (1.0 - self.env) * self.release;
+            if self.env > required {
+                self.env = required;
             }
+            let old = self.smooth[self.cursor];
+            self.smooth[self.cursor] = self.env;
+            self.smooth_sum += self.env as f64 - old as f64;
+            self.gain = (self.smooth_sum * inv_ahead).clamp(0.0, 1.0) as f32;
 
             let delayed = self.delay[self.cursor];
             self.delay[self.cursor] = *frame;
@@ -1272,16 +1364,18 @@ impl StripEq {
     }
 }
 
-/// One strip's channel strip, for one output stream.
+/// One strip's channel strip, run once at 48 kHz on the captured stream.
 ///
 /// The order is the one a channel strip uses, and each step is there for the
-/// next one: the input trim sets the level everything else works at, the
-/// denoiser takes the room down, the low cut removes the rumble the denoiser
-/// should not be learning from, the gate shuts what is left between phrases, the
-/// bands shape the voice, and the compressor finishes the job on the level the
-/// bands produced.
+/// next one: the input trim sets the level everything else works at, the low
+/// cut removes rumble before the denoiser and gate hear it, the denoiser takes
+/// the room down, the gate shuts what is left between phrases, the bands shape
+/// the voice, and the compressor finishes the job on the level the bands
+/// produced.
 #[derive(Clone, Copy, Default)]
 pub struct StripChain {
+    trim_gain: f32,
+    trim_live: bool,
     eq: StripEq,
     gate: Gate,
     comp: Compressor,
@@ -1289,20 +1383,45 @@ pub struct StripChain {
 }
 
 impl StripChain {
-    pub fn process(&mut self, strip: &StripParams, frames: &mut [[f32; 2]]) {
-        // The trim first, so the cut, the gate and the compressor all hear the
-        // level the person set rather than the one the device happened to
-        // deliver. At 0 dB this is a multiply by exactly one, so a strip nobody
-        // has trimmed stays bit-for-bit untouched.
-        let trim = from_db(strip.trim());
-        for frame in frames.iter_mut() {
-            *frame = [frame[0] * trim, frame[1] * trim];
+    /// Apply smoothed input trim and return the post-trim block peak so the
+    /// strip meter reflects input level adjustments.
+    pub fn apply_trim(&mut self, strip: &StripParams, frames: &mut [[f32; 2]]) -> f32 {
+        let target = from_db(strip.trim());
+        if !self.trim_live {
+            self.trim_gain = target;
+            self.trim_live = true;
         }
-        self.denoise.process(strip, frames);
+        let from = self.trim_gain;
+        if from == target && target == 1.0 {
+            return peak(frames);
+        }
+        let len = frames.len().max(1) as f32;
+        let mut loudest = 0.0f32;
+        for (i, frame) in frames.iter_mut().enumerate() {
+            let gain = if from == target {
+                target
+            } else {
+                from + (target - from) * ((i + 1) as f32 / len)
+            };
+            let s = [frame[0] * gain, frame[1] * gain];
+            loudest = loudest.max(s[0].abs()).max(s[1].abs());
+            *frame = s;
+        }
+        self.trim_gain = target;
+        loudest
+    }
+
+    pub fn process_after_trim(&mut self, strip: &StripParams, frames: &mut [[f32; 2]]) {
         self.eq.process_cut(strip, frames);
+        self.denoise.process(strip, frames);
         self.gate.process(strip, frames);
         self.eq.process_bands(strip, frames);
         self.comp.process(strip, frames);
+    }
+
+    pub fn process(&mut self, strip: &StripParams, frames: &mut [[f32; 2]]) {
+        self.apply_trim(strip, frames);
+        self.process_after_trim(strip, frames);
     }
 }
 
@@ -1899,6 +2018,87 @@ mod tests {
         assert!(
             with_cut < without * 0.05,
             "the cut should keep the rumble from opening the gate: {with_cut} against {without}"
+        );
+    }
+
+    #[test]
+    fn reader_never_blends_unwritten_slot_at_written_boundary() {
+        reset_latency();
+        let ring = Ring::new(1);
+        // Push 2000 frames of 1.0 so the reader starts well past latency.
+        ring.push(&vec![[1.0f32, 1.0]; 2_000]);
+        let mut reader = ring.reader();
+        let mut out = vec![[0.0f32; 2]; 2_048];
+        // Fractional step guarantees non-zero `fraction` near `written - 1`.
+        reader.pull(&ring, 2_048, 0.91875, &mut out);
+        // Every served (non-zero) sample must be 1.0 — never a blend with the
+        // unwritten 0.0 at `ring.at(written)`.
+        for sample in out.iter().take_while(|f| f[0] != 0.0) {
+            assert!(
+                (sample[0] - 1.0).abs() < 1e-5,
+                "blended unwritten slot into output: {:?}",
+                sample
+            );
+        }
+    }
+
+    #[test]
+    fn limiter_at_96k_scales_lookahead_and_ramps_smoothly() {
+        let mut limiter = Limiter::new_at(96_000);
+        let ceiling = ceiling();
+        // 480 frames (5 ms at 96 kHz) of steady 0.5, then a 2.0 peak.
+        let mut block = vec![[0.5f32, 0.5]; 480];
+        block.extend(vec![[2.0f32, 2.0]; 480]);
+        block.extend(vec![[0.5f32, 0.5]; 480]);
+
+        limiter.process(&mut block);
+
+        // Ceiling must still be strictly respected on the peak.
+        let loudest = peak(&block);
+        assert!(
+            loudest <= ceiling + 1e-5,
+            "96 kHz limiter exceeded ceiling: {loudest} > {ceiling}"
+        );
+
+        // No single-sample step discontinuity when the peak enters the window
+        // (sample 480..960 is the 0.5 pre-transient region exiting the delay).
+        let max_step = block[481..960]
+            .windows(2)
+            .map(|w| (w[1][0] - w[0][0]).abs())
+            .fold(0.0f32, f32::max);
+        assert!(
+            max_step < 0.02,
+            "limiter produced a hard gain step before transient: max_step={max_step}"
+        );
+    }
+
+    #[test]
+    fn low_cut_runs_before_denoiser() {
+        let with_cut = StripParams::default();
+        with_cut.set_eq_on(true);
+        with_cut.set_cut(150.0);
+        with_cut.set_denoiser(1.0);
+
+        let without_cut = StripParams::default();
+        without_cut.set_denoiser(1.0);
+
+        // First 600 ms: loud 25 Hz rumble (-12 dB) so the denoiser learns the
+        // room floor. Next 400 ms: a -24 dB 1 kHz voice.
+        // With the low cut ahead of the denoiser, the rumble is cut before the
+        // denoiser learns it, so the voice is much louder than without the cut.
+        let mut audio = tone(25.0, -12.0, 600);
+        let voice = tone(1_000.0, -24.0, 400);
+        let split = audio.len();
+        audio.extend(voice);
+
+        let cut_out = through(&with_cut, &audio);
+        let uncut_out = through(&without_cut, &audio);
+
+        let cut_voice = to_db(peak(&cut_out[split + 4_800..]));
+        let uncut_voice = to_db(peak(&uncut_out[split + 4_800..]));
+        assert!(
+            cut_voice > uncut_voice + 10.0,
+            "low cut before denoiser should prevent rumble from ducking voice: {cut_voice} dB vs {uncut_voice} dB"
         );
     }
 }

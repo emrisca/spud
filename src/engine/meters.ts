@@ -43,7 +43,9 @@ export function pushLevels(levels: Levels): void {
   for (let i = 0; i < CHANNELS; i += 1) {
     stripDb[i] = rise(stripDb[i], toDb(levels.strips[i] ?? 0));
     busDb[i] = rise(busDb[i], toDb(levels.buses[i] ?? 0));
-    if ((levels.buses_post[i] ?? 0) > levels.ceiling) clipping[i] = performance.now() + CLIP_HOLD_MS;
+    if ((levels.buses_post[i] ?? 0) > levels.ceiling || (levels.buses[i] ?? 0) > 1.0) {
+      clipping[i] = performance.now() + CLIP_HOLD_MS;
+    }
   }
   notify();
 }

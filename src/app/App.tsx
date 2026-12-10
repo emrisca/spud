@@ -195,22 +195,26 @@ function Shell() {
   }, []);
 
   const setApp = useCallback(
-    (pid: number, patch: { volume?: number; mute?: boolean }) => {
+    (strip: number, pid: number, patch: { volume?: number; mute?: boolean }) => {
       setApps((current) =>
-        current.map((input) => ({
-          ...input,
-          apps: input.apps.map((app) =>
-            app.pid === pid
-              ? {
-                  ...app,
-                  volume: patch.volume ?? app.volume,
-                  mute: patch.mute ?? app.mute,
-                }
-              : app,
-          ),
-        })),
+        current.map((input) =>
+          input.strip !== strip
+            ? input
+            : {
+                ...input,
+                apps: input.apps.map((app) =>
+                  app.pid === pid
+                    ? {
+                        ...app,
+                        volume: patch.volume ?? app.volume,
+                        mute: patch.mute ?? app.mute,
+                      }
+                    : app,
+                ),
+              },
+        ),
       );
-      void engine.setAppAudio(pid, patch);
+      void engine.setAppAudio(pid, patch, strip);
     },
     [],
   );

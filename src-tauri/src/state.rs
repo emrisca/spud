@@ -166,11 +166,12 @@ pub fn snapshot(mix: &Mixer, config: &Config, labels: &Labels, status: &Status) 
                 mono: params.mono(),
                 routes: (0..BUSES).map(|bus| params.routed_to(bus)).collect(),
                 position: (0..4).map(|axis| params.position_at(axis)).collect(),
-                // The engine mixes gain, routing, mute, solo, the gate, the four
-                // bands, the low cut and the compressor. These read out as 0/1
-                // so the console can light a chip from the same field. The FX
-                // sends and the denoiser are not wired to audio yet, so they
-                // report their resting values and the console offers no control.
+                // The engine mixes gain, trim, denoiser, routing, mute, solo,
+                // the gate, the four bands, the low cut and the compressor.
+                // Gate and comp read out as 0/1 so the console can light a chip
+                // from the same field. FX sends are not wired to audio yet, so
+                // they report their resting values and the console offers no
+                // control.
                 comp: if params.comp_on() { 1.0 } else { 0.0 },
                 gate: if params.gate_on() { 1.0 } else { 0.0 },
                 eq: params.eq_on(),

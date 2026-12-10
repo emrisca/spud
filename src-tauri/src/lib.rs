@@ -80,17 +80,64 @@ fn split(name: &str) -> Option<(Target, &str)> {
     ))
 }
 
-/// Clear any route that would put a strip's own cable back into its input.
+/// Whether routing `strip` to `bus` closes a feedback loop through one or more
+/// virtual cables (`Strip -> Bus -> same cable -> Strip -> ... -> strip`).
+fn would_loop(mix: &Mixer, config: &audio::Config, strip: usize, bus: usize) -> bool {
+    let mut visited = [false; STRIPS];
+    let mut stack = [0usize; STRIPS];
+    let mut len = 0usize;
+
+    let bus_dev = &config.bus_device[bus];
+    for candidate in 0..STRIPS {
+        if audio::same_cable(&config.strip_device[candidate], bus_dev) {
+            if candidate == strip {
+                return true;
+            }
+            if !visited[candidate] {
+                visited[candidate] = true;
+                stack[len] = candidate;
+                len += 1;
+            }
+        }
+    }
+
+    while len > 0 {
+        len -= 1;
+        let current = stack[len];
+        for next_bus in 0..BUSES {
+            if !mix.strips[current].routed_to(next_bus) {
+                continue;
+            }
+            let next_dev = &config.bus_device[next_bus];
+            for candidate in 0..STRIPS {
+                if audio::same_cable(&config.strip_device[candidate], next_dev) {
+                    if candidate == strip {
+                        return true;
+                    }
+                    if !visited[candidate] {
+                        visited[candidate] = true;
+                        stack[len] = candidate;
+                        len += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    false
+}
+
+/// Clear any route that would put a strip's cable back into its own input,
+/// either directly or across multiple virtual cables.
 ///
 /// A virtual strip captures a cable; the matching B bus renders into that same
-/// cable. Routing one to the other closes a loop through Windows and howls, so
-/// the wiring is checked whenever a device moves and any such route is dropped.
+/// cable. Routing one to the other (directly or via a second cable) closes a
+/// loop through Windows and howls, so the wiring is checked whenever a device
+/// moves and any such route is dropped.
 fn break_loops(mix: &Mixer, config: &audio::Config) {
     for strip in 0..STRIPS {
         for bus in 0..BUSES {
-            if mix.strips[strip].routed_to(bus)
-                && audio::same_cable(&config.strip_device[strip], &config.bus_device[bus])
-            {
+            if mix.strips[strip].routed_to(bus) && would_loop(mix, config, strip, bus) {
                 mix.strips[strip].set_routed(bus, false);
             }
         }
@@ -153,12 +200,10 @@ fn apply(mix: &Mixer, config: &audio::Config, name: &str, value: f32) -> bool {
                             return false;
                         }
                     } else if let Some(bus) = ROUTES.iter().position(|route| *route == other) {
-                        // Refuse the loop rather than take the answer and mute
-                        // it later: returning false leaves the button off.
-                        if on && audio::same_cable(
-                            &config.strip_device[index],
-                            &config.bus_device[bus],
-                        ) {
+                        // Refuse direct and multi-hop cable loops rather than
+                        // taking the answer and muting it later: returning
+                        // false leaves the button off.
+                        if on && would_loop(mix, config, index, bus) {
                             return false;
                         }
                         strip.set_routed(bus, on);
@@ -416,8 +461,16 @@ fn app_sessions(app: State<'_, App>) -> Vec<sessions::VirtualInput> {
 }
 
 #[tauri::command]
-fn set_app_audio(pid: u32, volume: Option<f32>, mute: Option<bool>) -> bool {
-    sessions::set_app(pid, volume, mute)
+fn set_app_audio(
+    app: State<'_, App>,
+    pid: u32,
+    volume: Option<f32>,
+    mute: Option<bool>,
+    strip: Option<usize>,
+) -> bool {
+    let config = app.engine.config();
+    let target = strip.and_then(|idx| config.strip_device.get(idx).map(|s| s.as_str()));
+    sessions::set_app(pid, volume, mute, target)
 }
 
 /// Reopen every stream, filling in anything that was unassigned.
@@ -666,6 +719,28 @@ mod tests {
         assert!(!mix.strips[5].routed_to(6));
         assert!(mix.strips[0].routed_to(2), "unrelated routing is left alone");
     }
+
+    #[test]
+    fn multi_hop_cable_loops_are_refused_and_broken() {
+        let mix = Mixer::default();
+        let config = wired();
+
+        // Strip 5 (CABLE) -> B2 (CABLE-A) is valid on its own.
+        assert!(apply(&mix, &config, "Strip[5].B2", 1.0));
+        assert!(mix.strips[5].routed_to(6));
+
+        // Closing the 2-hop loop with Strip 6 (CABLE-A) -> B1 (CABLE) must be refused.
+        assert!(!apply(&mix, &config, "Strip[6].B1", 1.0));
+        assert!(!mix.strips[6].routed_to(5), "2-hop loop must be refused");
+
+        // If both routes were loaded from disk, break_loops must clear the cycle.
+        mix.strips[6].set_routed(5, true);
+        break_loops(&mix, &config);
+        assert!(
+            !(mix.strips[5].routed_to(6) && mix.strips[6].routed_to(5)),
+            "break_loops must break 2-hop cycles"
+        );
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -761,49 +836,44 @@ pub fn run() {
         // state the banner reads lives in `update`.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            // The engine is started here rather than before the builder so the
-            // single-instance check above has already turned a second copy away.
-            let engine = audio::Engine::start();
-            seed_mic_eq(&engine.mix);
-            seed_mic_dynamics(&engine.mix);
-            // Every strip starts on A1, so the console is audible before
-            // anything is touched. A virtual strip whose cable is also its own
-            // bus is skipped.
-            for strip in &engine.mix.strips {
+            // Prepare the mixer, default wiring, and any saved settings BEFORE
+            // starting the audio thread so streams open once with the final
+            // state and muted/unrouted strips never leak audio at launch.
+            let mix = Arc::new(Mixer::default());
+            seed_mic_eq(&mix);
+            seed_mic_dynamics(&mix);
+            // Every strip starts on A1, so an unconfigured console is audible
+            // before anything is touched. A virtual strip whose cable is also
+            // its own bus is skipped.
+            for strip in &mix.strips {
                 strip.set_routed(0, true);
             }
-            break_loops(&engine.mix, &engine.config());
 
-            app.manage(App {
-                engine,
-                labels: Arc::new(Mutex::new(state::Labels::default())),
-                settings: Mutex::new(None),
-                dirty: Arc::new(AtomicBool::new(false)),
-            });
-
-            // Restore first: the console should come up exactly as it was left,
-            // device choices included, rather than showing the automatic wiring
-            // and then jumping to the saved one.
-            let state = app.state::<App>();
+            let mut config = audio::auto_config();
+            let mut labels = state::Labels::default();
             let directory = app.path().app_config_dir().ok();
+            let mut repaired = false;
             if let Some(dir) = directory.as_ref() {
-                let mut config = state.engine.config();
-                let mut labels = state.labels.lock().map(|l| l.clone()).unwrap_or_default();
-                if restore(dir, &state.engine.mix, &mut config, &mut labels) {
-                    if let Ok(mut slot) = state.labels.lock() {
-                        *slot = labels;
-                    }
+                if restore(dir, &mix, &mut config, &mut labels) {
                     // The file may hold a pairing that was right under the old
                     // device list: a bus on a cable another bus already renders
                     // into, which plays silence rather than a mistake.
                     audio::repair_renders(&mut config);
-                    break_loops(&state.engine.mix, &config);
-                    state.engine.assign(config);
-                    // Write the repaired pairing back, so the next launch starts
-                    // from what is actually running.
-                    state.dirty.store(true, Ordering::Relaxed);
+                    repaired = true;
                 }
             }
+            break_loops(&mix, &config);
+
+            let engine = audio::Engine::start_with_mixer(mix, config);
+            let dirty = Arc::new(AtomicBool::new(repaired));
+            app.manage(App {
+                engine,
+                labels: Arc::new(Mutex::new(labels)),
+                settings: Mutex::new(None),
+                dirty,
+            });
+
+            let state = app.state::<App>();
             if let Some(dir) = directory {
                 if let Ok(mut slot) = state.settings.lock() {
                     *slot = Some(dir.clone());
