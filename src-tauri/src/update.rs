@@ -7,6 +7,7 @@
 //! and no more: read the state, ask again, install what is waiting.
 
 use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
@@ -150,6 +151,17 @@ pub async fn check(app: &AppHandle) -> UpdateView {
 /// reads as progress rather than a stalled click. Windows finishes inside the
 /// NSIS installer; the restart below is what brings the new build back.
 async fn install(app: &AppHandle) {
+    // One install at a time: the status still reads `checking` while the first
+    // one asks the endpoint, so a second click would start a second download.
+    static INSTALLING: AtomicBool = AtomicBool::new(false);
+    if INSTALLING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    run_install(app).await;
+    INSTALLING.store(false, Ordering::SeqCst);
+}
+
+async fn run_install(app: &AppHandle) {
     if !begin(app) {
         return;
     }
@@ -198,6 +210,8 @@ async fn install(app: &AppHandle) {
             move || {
                 let holder = finished.state::<UpdateHolder>();
                 holder.inner.lock().unwrap().status = "installing".into();
+                // The installer ends this process, so write the console first.
+                crate::save_console(&finished);
             },
         )
         .await;

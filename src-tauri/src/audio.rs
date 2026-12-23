@@ -20,9 +20,10 @@
 use crate::mixer::{self, Limiter, Mixer, Reader, Ring, StripChain, BUSES, RATE, STRIPS};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Which device is wired to which channel. Empty means unassigned.
 #[derive(Clone)]
@@ -151,31 +152,85 @@ impl Drop for Engine {
 /// cable, and far enough apart that the enumeration costs nothing worth noting.
 const DEVICE_POLL: Duration = Duration::from_secs(2);
 
+/// How many times, and how far apart, the streams are reopened after one dies.
+const RECOVERY_ATTEMPTS: u32 = 4;
+const RECOVERY_WAIT: Duration = Duration::from_secs(2);
+
+/// Decides when a dead stream is worth another rebuild.
+///
+/// A rebuild interrupts the whole mix, so retries back off and then stop; a
+/// device change or a rescan starts the count again.
+#[derive(Default)]
+struct Recovery {
+    attempts: u32,
+    last: Option<Instant>,
+    pending: bool,
+}
+
+impl Recovery {
+    fn due(&mut self, failed: bool, missing: bool, now: Instant) -> bool {
+        let since = self.last.map(|last| now.saturating_duration_since(last));
+        // A long healthy stretch forgets earlier failures.
+        if !failed && !self.pending && since.is_some_and(|s| s > Duration::from_secs(60)) {
+            self.attempts = 0;
+        }
+        // After a recovery, a device that did not reopen is tried again.
+        self.pending |= failed || (missing && self.attempts > 0);
+        if self.attempts > 0 && !failed && !missing {
+            self.pending = false;
+        }
+        if !self.pending || self.attempts >= RECOVERY_ATTEMPTS {
+            return false;
+        }
+        let wait = RECOVERY_WAIT * (1 << self.attempts);
+        if self.attempts > 0 && since.is_some_and(|s| s < wait) {
+            return false;
+        }
+        self.attempts += 1;
+        self.last = Some(now);
+        self.pending = false;
+        true
+    }
+}
+
 fn run(rx: Receiver<Msg>, mix: Arc<Mixer>, status: Arc<Mutex<Status>>, config: Arc<Mutex<Config>>) {
     let host = cpal::default_host();
     let rings: Vec<Arc<Ring>> = (0..STRIPS).map(|_| Arc::new(Ring::new(2))).collect();
     let mut known = device_signature();
+    // Raised by a stream's error callback.
+    let failed = Arc::new(AtomicBool::new(false));
+    let mut recovery = Recovery::default();
 
     loop {
         let desired = config.lock().map(|c| c.clone()).unwrap_or_default();
-        let live = build(&host, &desired, &mix, &rings, &status);
+        failed.store(false, Ordering::Relaxed);
+        let live = build(&host, &desired, &mix, &rings, &status, &failed);
 
         // Wait for a request to rebuild, and while waiting notice a device that
         // arrived or left. The previous streams are closed before the next set
         // is built, so an endpoint never carries two streams from this process.
         let rebuild = loop {
             match rx.recv_timeout(DEVICE_POLL) {
-                Ok(Msg::Rebuild) => break true,
+                Ok(Msg::Rebuild) => {
+                    recovery = Recovery::default();
+                    break true;
+                }
                 Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => break false,
                 Err(RecvTimeoutError::Timeout) => {
                     let now = device_signature();
                     if now == known {
+                        let missing = status.lock().is_ok_and(|s| !s.missing.is_empty());
+                        let died = failed.swap(false, Ordering::Relaxed);
+                        if recovery.due(died, missing, Instant::now()) {
+                            break true;
+                        }
                         continue;
                     }
                     let desired = config.lock().map(|c| c.clone()).unwrap_or_default();
                     let relevant = wiring_changed(&desired, &known, &now);
                     known = now;
                     if relevant {
+                        recovery = Recovery::default();
                         break true;
                     }
                 }
@@ -248,6 +303,7 @@ fn build(
     mix: &Arc<Mixer>,
     rings: &[Arc<Ring>],
     status: &Arc<Mutex<Status>>,
+    failed: &Arc<AtomicBool>,
 ) -> Vec<Stream> {
     // Enumerate once per rebuild. Asking the host for its device list inside
     // each open() costs tens of milliseconds on Windows and there are fourteen
@@ -283,7 +339,7 @@ fn build(
             shape: Shape::default(),
             chain: StripChain::default(),
         };
-        match open_input(&inputs, name, state) {
+        match open_input(&inputs, name, state, failed) {
             Ok(stream) => {
                 next.inputs.push(name.to_string());
                 streams.push(stream);
@@ -315,7 +371,7 @@ fn build(
             rate: RATE,
             step: 1.0,
         };
-        match open_output(&outputs, name, state) {
+        match open_output(&outputs, name, state, failed) {
             Ok(stream) => {
                 next.outputs.push(name.to_string());
                 streams.push(stream);
@@ -382,7 +438,12 @@ fn small_buffer(supported: &cpal::SupportedStreamConfig) -> cpal::BufferSize {
     }
 }
 
-fn open_input(devices: &[cpal::Device], name: &str, capture: Capture) -> Result<Stream, String> {
+fn open_input(
+    devices: &[cpal::Device],
+    name: &str,
+    capture: Capture,
+    failed: &Arc<AtomicBool>,
+) -> Result<Stream, String> {
     let device = find_input(devices, name)?;
     let supported = device.default_input_config().map_err(|e| e.to_string())?;
     let format = supported.sample_format();
@@ -393,9 +454,9 @@ fn open_input(devices: &[cpal::Device], name: &str, capture: Capture) -> Result<
         ..capture
     };
     let stream = match format {
-        SampleFormat::F32 => build_input::<f32>(&device, &config, capture),
-        SampleFormat::I16 => build_input::<i16>(&device, &config, capture),
-        SampleFormat::U16 => build_input::<u16>(&device, &config, capture),
+        SampleFormat::F32 => build_input::<f32>(&device, &config, capture, failed),
+        SampleFormat::I16 => build_input::<i16>(&device, &config, capture, failed),
+        SampleFormat::U16 => build_input::<u16>(&device, &config, capture, failed),
         other => return Err(format!("sample format {other:?} is not supported here")),
     }
     .map_err(|e| readable(e.to_string()))?;
@@ -403,7 +464,12 @@ fn open_input(devices: &[cpal::Device], name: &str, capture: Capture) -> Result<
     Ok(stream)
 }
 
-fn open_output(devices: &[cpal::Device], name: &str, mut bus: BusStream) -> Result<Stream, String> {
+fn open_output(
+    devices: &[cpal::Device],
+    name: &str,
+    mut bus: BusStream,
+    failed: &Arc<AtomicBool>,
+) -> Result<Stream, String> {
     let device = find_output(devices, name)?;
     let supported = device.default_output_config().map_err(|e| e.to_string())?;
     let format = supported.sample_format();
@@ -419,9 +485,9 @@ fn open_output(devices: &[cpal::Device], name: &str, mut bus: BusStream) -> Resu
     bus.step = RATE as f64 / rate;
     bus.limit = Limiter::new_at(device_rate);
     let stream = match format {
-        SampleFormat::F32 => build_output::<f32>(&device, &config, bus, channels),
-        SampleFormat::I16 => build_output::<i16>(&device, &config, bus, channels),
-        SampleFormat::U16 => build_output::<u16>(&device, &config, bus, channels),
+        SampleFormat::F32 => build_output::<f32>(&device, &config, bus, channels, failed),
+        SampleFormat::I16 => build_output::<i16>(&device, &config, bus, channels, failed),
+        SampleFormat::U16 => build_output::<u16>(&device, &config, bus, channels, failed),
         other => return Err(format!("sample format {other:?} is not supported here")),
     }
     .map_err(|e| readable(e.to_string()))?;
@@ -429,13 +495,22 @@ fn open_output(devices: &[cpal::Device], name: &str, mut bus: BusStream) -> Resu
     Ok(stream)
 }
 
-fn build_input<T>(device: &cpal::Device, config: &StreamConfig, capture: Capture) -> Result<Stream, cpal::BuildStreamError>
+fn build_input<T>(
+    device: &cpal::Device,
+    config: &StreamConfig,
+    capture: Capture,
+    failed: &Arc<AtomicBool>,
+) -> Result<Stream, cpal::BuildStreamError>
 where
     T: Sample + SizedSample + Send + 'static,
     f32: FromSample<T>,
 {
     let mut capture = capture;
-    let error_callback = |error| eprintln!("spud: capture stream error: {error}");
+    let failed = Arc::clone(failed);
+    let error_callback = move |error| {
+        eprintln!("spud: capture stream error: {error}");
+        failed.store(true, Ordering::Relaxed);
+    };
     device.build_input_stream(
         config,
         move |data: &[T], _: &cpal::InputCallbackInfo| capture.fill(data),
@@ -449,11 +524,16 @@ fn build_output<T>(
     config: &StreamConfig,
     mut bus: BusStream,
     channels: usize,
+    failed: &Arc<AtomicBool>,
 ) -> Result<Stream, cpal::BuildStreamError>
 where
     T: Sample + SizedSample + Send + 'static + FromSample<f32>,
 {
-    let error_callback = |error| eprintln!("spud: output stream error: {error}");
+    let failed = Arc::clone(failed);
+    let error_callback = move |error| {
+        eprintln!("spud: output stream error: {error}");
+        failed.store(true, Ordering::Relaxed);
+    };
     device.build_output_stream(
         config,
         move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
@@ -956,6 +1036,20 @@ pub fn devices() -> (Vec<DeviceDesc>, Vec<DeviceDesc>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dead_stream_is_retried_with_backoff_and_then_left_alone() {
+        let start = Instant::now();
+        let at = |s| start + Duration::from_secs(s);
+        let mut recovery = Recovery::default();
+        assert!(!recovery.due(false, true, at(0)), "a device that never opened");
+        assert!(recovery.due(true, false, at(1)));
+        assert!(!recovery.due(false, true, at(3)), "still backing off");
+        assert!(recovery.due(false, true, at(5)));
+        assert!(recovery.due(false, true, at(13)));
+        assert!(recovery.due(false, true, at(29)));
+        assert!(!recovery.due(false, true, at(500)), "gave up");
+    }
     use std::time::Duration;
 
     #[test]

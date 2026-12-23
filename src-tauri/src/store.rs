@@ -238,13 +238,15 @@ pub fn save(dir: &Path, saved: &Saved) -> bool {
     if std::fs::create_dir_all(dir).is_err() {
         return false;
     }
+    // The watcher, Quit and shutdown can all save; they share one staging file.
+    static WRITING: Mutex<()> = Mutex::new(());
+    let _writing = WRITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let target = file(dir);
     let staging = target.with_extension("json.tmp");
     if std::fs::write(&staging, text).is_err() {
         return false;
     }
-    // Windows will not rename over an existing file.
-    let _ = std::fs::remove_file(&target);
+    // `rename` replaces an existing file, so the old one is never missing.
     std::fs::rename(&staging, &target).is_ok()
 }
 

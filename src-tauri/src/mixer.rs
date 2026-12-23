@@ -602,6 +602,13 @@ pub fn target_frames() -> u64 {
     frames_for(latency_ms())
 }
 
+/// A writer silent for this long has stopped, rather than merely jittered.
+const STALLED_FRAMES: usize = RATE as usize / 10;
+
+/// A reader this far behind its target jumps to live audio. The drift servo
+/// moves 2 ms a second, which would take minutes to work off a stall.
+const RESYNC_FRAMES: f64 = (RATE / 10) as f64;
+
 /// Called by a reader that could not fill a block: there was not enough audio
 /// waiting, so it gives itself another 5 ms rather than underrun again.
 fn grow_latency() {
@@ -679,6 +686,12 @@ pub struct Reader {
     /// Set once a pull has been served in full, so the empty ring at startup is
     /// not mistaken for a machine that cannot keep up.
     started: bool,
+    /// Where the writer was at the previous pull.
+    seen: u64,
+    /// Frames asked for since the writer last moved.
+    quiet: usize,
+    /// A block ran short and the writer has not moved since.
+    starved: bool,
 }
 
 impl Reader {
@@ -687,14 +700,16 @@ impl Reader {
         Reader {
             position: -1.0,
             started: false,
+            seen: 0,
+            quiet: 0,
+            starved: false,
         }
     }
 
     /// Forget the current read cursor so the next pull lands on the live edge.
     /// Called when a strip goes inaudible so unmuting never replays stale audio.
     pub fn reset(&mut self) {
-        self.position = -1.0;
-        self.started = false;
+        *self = Reader::idle();
     }
 
     /// Fill `out` from `ring`, advancing by `step` ring frames per output frame.
@@ -710,10 +725,27 @@ impl Reader {
         let capacity = ring.capacity();
         let latency = target_frames();
 
+        // A short block only means the buffer is too small if the writer comes
+        // back promptly. One that stays away was unplugged or stopped, and
+        // must not add delay to every bus.
+        if written != self.seen {
+            if self.quiet >= STALLED_FRAMES {
+                self.reset();
+            } else if self.starved {
+                grow_latency();
+            }
+            self.seen = written;
+            self.quiet = 0;
+            self.starved = false;
+        }
+        self.quiet = self.quiet.saturating_add(frames);
+
         if self.position < 0.0 {
             self.position = written as f64 - latency as f64;
         }
-        if self.position < written as f64 - capacity as f64 + 2.0 {
+        if self.position < written as f64 - capacity as f64 + 2.0
+            || written as f64 - self.position > latency as f64 + RESYNC_FRAMES
+        {
             self.position = written as f64 - latency as f64;
         }
         if self.position > written as f64 - 1.0 {
@@ -768,7 +800,7 @@ impl Reader {
             self.started = true;
         } else if self.started && written > latency {
             // Not the startup silence: the writer is behind where we needed it.
-            grow_latency();
+            self.starved = true;
         }
     }
 }
@@ -1430,6 +1462,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_stalled_reader_jumps_back_to_live_audio() {
+        let ring = Ring::new(2);
+        let mut reader = Reader::idle();
+        let mut out = vec![[0.0; 2]; 480];
+        ring.push(&vec![[0.0; 2]; 48_000]);
+        reader.pull(&ring, 480, 1.0, &mut out);
+        ring.push(&vec![[0.0; 2]; 48_000]);
+        reader.pull(&ring, 480, 1.0, &mut out);
+        let lag = ring.written() as f64 - reader.position;
+        assert!(lag <= target_frames() as f64, "lag was {lag} frames");
+    }
+
+    #[test]
     fn routes_are_a_bitmask_per_strip() {
         let strip = StripParams::default();
         strip.set_routed(0, true);
@@ -1529,7 +1574,6 @@ mod tests {
         let ring = Ring::new(2);
         ring.push(&vec![[0.4f32, 0.4]; 128]);
         let mut reader = Reader::idle();
-        let mut big = vec![[0.0f32; 2]; 8_192];
         let mut block = vec![[0.0f32; 2]; 1_024];
 
         // The first pull is the startup case: the ring is filling, so a short
@@ -1538,23 +1582,38 @@ mod tests {
         assert_eq!(latency_ms(), LATENCY_MIN_MS, "startup is not starvation");
 
         // A pull that is served in full means the reader is running.
-        ring.push(&vec![[0.4f32, 0.4]; 8_192]);
+        ring.push(&vec![[0.4f32, 0.4]; 4_096]);
         reader.pull(&ring, 1_024, 1.0, &mut block);
         assert!(block.iter().all(|f| f[0] == 0.4), "real audio, not silence");
 
-        // Now ask for far more than is waiting: that is a buffer too small.
-        reader.pull(&ring, 8_192, 1.0, &mut big);
+        // Ask for more than is waiting, then have the writer come back: that
+        // is a buffer too small.
+        let mut big = vec![[0.0f32; 2]; 3_500];
+        reader.pull(&ring, 3_500, 1.0, &mut big);
+        assert_eq!(latency_ms(), LATENCY_MIN_MS, "not until the writer returns");
+        ring.push(&vec![[0.4f32, 0.4]; 128]);
+        reader.pull(&ring, 1_024, 1.0, &mut block);
         assert!(
             latency_ms() > LATENCY_MIN_MS,
             "a dry pull should grow the target"
         );
 
-        // Keep asking for more than the ring holds: every pull is a shortfall,
-        // and the target walks up to its ceiling instead of clicking forever.
+        // Repeated jitter walks the target up to its ceiling and no further.
         for _ in 0..40 {
-            reader.pull(&ring, 8_192, 1.0, &mut big);
+            reader.pull(&ring, 3_500, 1.0, &mut big);
+            ring.push(&vec![[0.4f32, 0.4]; 128]);
         }
-        assert_eq!(latency_ms(), LATENCY_MAX_MS, "the target has a ceiling");
+        assert_eq!(latency_ms(), LATENCY_MAX_MS);
+        reader.pull(&ring, 1_024, 1.0, &mut block);
+        reset_latency();
+
+        // A writer that stays away was unplugged, and costs no latency.
+        for _ in 0..40 {
+            reader.pull(&ring, 1_024, 1.0, &mut block);
+        }
+        ring.push(&vec![[0.4f32, 0.4]; 128]);
+        reader.pull(&ring, 1_024, 1.0, &mut block);
+        assert_eq!(latency_ms(), LATENCY_MIN_MS, "a stopped writer");
         reset_latency();
     }
 

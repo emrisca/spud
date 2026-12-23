@@ -22,6 +22,8 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use serde::Serialize;
 use tauri::{Emitter, Manager, State, WindowEvent};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 
 struct App {
     engine: audio::Engine,
@@ -50,6 +52,32 @@ fn persist_now(app: &App) {
 }
 
 /// Parameter names the console is allowed to write.
+/// Write the console now, for the exits the debounced writer would miss.
+fn save_console(app: &tauri::AppHandle) {
+    if let Some(state) = app.try_state::<App>() {
+        persist_now(&state);
+    }
+}
+
+const WM_ENDSESSION: u32 = 0x0016;
+
+/// Windows ends the process at shutdown or sign-out without an exit event, and
+/// this message, delivered even to a hidden window, is the last chance to save.
+unsafe extern "system" fn on_session_end(
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    data: usize,
+) -> LRESULT {
+    if message == WM_ENDSESSION && wparam.0 != 0 {
+        // `data` is the handle leaked in `setup`, alive as long as the process.
+        save_console(unsafe { &*(data as *const tauri::AppHandle) });
+    }
+    unsafe { DefSubclassProc(window, message, wparam, lparam) }
+}
+
 fn writable(name: &str) -> bool {
     ["Strip[", "Bus[", "Command."].iter().any(|p| name.starts_with(p))
 }
@@ -891,6 +919,13 @@ pub fn run() {
             // is this process, so the mix keeps running while Spud sits in the
             // notification area. Quit lives on the tray menu.
             if let Some(window) = app.get_webview_window("main") {
+                if let Ok(hwnd) = window.hwnd() {
+                    let data = Box::into_raw(Box::new(app.handle().clone()));
+                    unsafe {
+                        let _ = SetWindowSubclass(HWND(hwnd.0 as _), Some(on_session_end), 1, data as usize);
+                    }
+                }
+
                 let handle = window.clone();
                 window.on_window_event(move |event| {
                     if let WindowEvent::CloseRequested { api, .. } = event {
@@ -969,6 +1004,11 @@ pub fn run() {
             update::update_check,
             update::update_install
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running the console");
+        .build(tauri::generate_context!())
+        .expect("error while running the console")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                save_console(app);
+            }
+        });
 }
