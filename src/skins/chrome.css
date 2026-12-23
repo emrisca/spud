@@ -1,0 +1,44 @@
+/* The window has no native title bar. The header sits straight on the app's
+   backdrop, with no plate of its own, and carries the window buttons. */
+:root .sp .sp__bar.sp__bar {
+  order: 0;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--chrome-ink, var(--ink));
+  user-select: none;
+}
+:root .sp .sp__bar .sp__name { color: var(--chrome-ink, var(--ink)); text-shadow: 0 1px 3px #0006; }
+/* Only the header art stays, without the gradient plates behind it. */
+:root[data-skin] .sp .sp__bar.sp__bar { background-image: none; }
+:root[data-skin="xbox"] .sp .sp__bar.sp__bar { background: url("@/assets/skins/xbox/hero.png") center / auto 22px no-repeat; }
+:root[data-skin="ps2"] .sp .sp__bar.sp__bar { background: url("@/assets/skins/ps2/hero.png") center / auto 22px no-repeat; }
+:root[data-skin="forever"] .sp .sp__bar.sp__bar { background: url("@/assets/skins/forever/hero.png") center / auto 18px no-repeat; }
+:root[data-skin="memorial"] .sp .sp__bar.sp__bar { height: 34px; background: url("@/assets/skins/memorial/hero.png") center / auto 34px no-repeat; }
+:root[data-skin="tetris"] .sp .sp__bar.sp__bar { background: url("@/assets/skins/tetris/hero.png") center / auto 18px no-repeat; }
+:root[data-skin="liminal"] { --chrome-ink: #fff; }
+:root[data-skin="liminal"] .sp .sp__bar.sp__bar { padding: 0 4px; }
+:root[data-skin="liminal"] .sp__icon { order: 0; }
+:root[data-skin="hifi"] { --chrome-ink: #e8e8ee; }
+
+.sp__spacer { align-self: stretch; }
+
+.winctl { display: flex; align-self: stretch; align-items: center; gap: 2px; margin-left: 4px; }
+.winctl button { display: grid; place-items: center; width: 32px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--chrome-ink, var(--ink)); transition: background-color .15s; }
+.winctl button:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+.winctl .winctl__close:hover { background: #d92d20; color: #fff; }
+.winctl svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+
+/* One slim line: every item in it shrinks to match. */
+:root .sp { padding-top: 4px; gap: 6px; }
+:root .sp .sp__bar .sp__mark { width: 20px; height: 20px; }
+:root .sp .sp__bar .sp__name { font-size: 13px; }
+:root .sp .sp__bar .sp__brand { height: 24px; padding-block: 0; }
+:root .sp .sp__bar :is(.sp__pill, .sp__clock) { height: 22px; padding-block: 0; font-size: 11px; }
+:root .sp .sp__bar .sp__icon { width: 24px; height: 24px; }
+:root[data-skin="liminal"] .sp { padding-top: 0; }

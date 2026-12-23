@@ -1,3 +1,4 @@
+import { WindowControls } from "@/app/WindowControls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppearanceDialog } from "./AppearanceDialog";
 import { UpdateBanner } from "./UpdateBanner";
@@ -297,11 +298,11 @@ function Shell() {
 
   return (
     <div className="sp">
-      <header className="sp__bar">
-        <div className="sp__brand">
-          <span className="sp__mark" aria-hidden="true" />
-          <div className="sp__titles">
-            <h1 className="sp__name">Spud</h1>
+      <header className="sp__bar" data-tauri-drag-region>
+        <div className="sp__brand" data-tauri-drag-region>
+          <span className="sp__mark" aria-hidden="true" data-tauri-drag-region />
+          <div className="sp__titles" data-tauri-drag-region>
+            <h1 className="sp__name" data-tauri-drag-region>Spud</h1>
           </div>
         </div>
 
@@ -330,7 +331,7 @@ function Shell() {
           </button>
         ) : null}
 
-        <span className="sp__spacer" />
+        <span className="sp__spacer" data-tauri-drag-region />
 
         <Clock />
 
@@ -343,6 +344,8 @@ function Shell() {
         >
           <Gear />
         </button>
+
+        <WindowControls />
       </header>
 
       {/* Only while a newer release is waiting: it is one row, and it goes away
