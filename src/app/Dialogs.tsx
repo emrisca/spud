@@ -105,7 +105,7 @@ export function SettingsDialog({
 
         <button type="button" className="sp__row sp__row--button" onClick={onAppearance}>
           <span className="sp__row-name">Appearance</span>
-          <span className="sp__row-note">Mode, presets, hue and saturation</span>
+          <span className="sp__row-note">Eight looks, from Liminal Desk to Tetris Amp</span>
         </button>
 
         <button

@@ -189,7 +189,7 @@ Settings holds what a settings window is for:
 | Engine | How many streams are open, and the reason for any assignment that failed |
 | Updates | The installed version, a check on demand, and the install button |
 | Rescan devices | Reopens every stream and fills empty slots |
-| Appearance | Mode, presets, hue and saturation |
+| Appearance | Eight looks, from Liminal Desk to Tetris Amp, with sliders for panel solidity, artwork, blur, corners, accent colour and motion |
 | Launch at sign-in | Writes or removes the Windows Run entry, and shows the copy it names |
 | Virtual inputs | Which cable each virtual strip captures, and which bus feeds it |
 
@@ -213,7 +213,7 @@ slot you deliberately set to None.
 | What | Where |
 | --- | --- |
 | The console (faders, input levels, routing, equaliser, dynamics, labels, devices, each bus ceiling) | `%APPDATA%\dev.spud.console\settings.json` |
-| Theme mode, hue and chroma | the window's own storage, written as you change it |
+| The chosen look | the window's own storage, written as you change it |
 | Launch at sign-in | one value under `HKEY_CURRENT_USER\...\Run` |
 
 The file is plain JSON, so it can be read, copied between machines, or deleted to

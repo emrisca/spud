@@ -1,0 +1,139 @@
+/* Each Winamp skin's own cursors, on the controls that play the same part here.
+   Animated ones step through their frames only while the pointer is over them. */
+
+:root[data-skin="ps2"] body,
+:root[data-skin="ps2"] .sp,
+:root[data-skin="ps2"] [role="dialog"] { cursor: url("@/assets/skins/ps2/cursors/normal.cur"), default; }
+
+:root[data-skin="ps2"] .sp__bar,
+:root[data-skin="ps2"] .panel__title { cursor: url("@/assets/skins/ps2/cursors/titlebar.cur"), default; }
+
+:root[data-skin="ps2"] button:not(:disabled),
+:root[data-skin="ps2"] .sp__row--button,
+:root[data-skin="ps2"] .sp__row--switch { cursor: url("@/assets/skins/ps2/cursors/winbut.cur"), pointer; }
+
+:root[data-skin="ps2"] [role="dialog"] > div:first-child > button:not(:disabled) { cursor: url("@/assets/skins/ps2/cursors/close.cur"), pointer; }
+
+:root[data-skin="ps2"] button.strip__label,
+:root[data-skin="ps2"] button.bus__name,
+:root[data-skin="ps2"] button.strip__device,
+:root[data-skin="ps2"] button.bus__device { cursor: url("@/assets/skins/ps2/cursors/songname.cur"), text; }
+
+:root[data-skin="ps2"] .fader { cursor: url("@/assets/skins/ps2/cursors/volbar.cur"), ns-resize; }
+
+:root[data-skin="ps2"] .knob { cursor: url("@/assets/skins/ps2/cursors/volbal.cur"), ns-resize; }
+
+:root[data-skin="ps2"] input[type="range"] { cursor: url("@/assets/skins/ps2/cursors/posbar.cur"), pointer; }
+
+:root[data-skin="forever"] body,
+:root[data-skin="forever"] .sp,
+:root[data-skin="forever"] [role="dialog"] { cursor: url("@/assets/skins/forever/cursors/normal.cur"), default; }
+
+:root[data-skin="forever"] .sp__bar,
+:root[data-skin="forever"] .panel__title { cursor: url("@/assets/skins/forever/cursors/titlebar.cur"), default; }
+
+:root[data-skin="forever"] button:not(:disabled),
+:root[data-skin="forever"] .sp__row--button,
+:root[data-skin="forever"] .sp__row--switch { cursor: url("@/assets/skins/forever/cursors/winbut.cur"), pointer; }
+
+:root[data-skin="forever"] [role="dialog"] > div:first-child > button:not(:disabled) { cursor: url("@/assets/skins/forever/cursors/close.cur"), pointer; }
+
+:root[data-skin="forever"] button.strip__label,
+:root[data-skin="forever"] button.bus__name,
+:root[data-skin="forever"] button.strip__device,
+:root[data-skin="forever"] button.bus__device { cursor: url("@/assets/skins/forever/cursors/songname.cur"), text; }
+
+:root[data-skin="forever"] .fader { cursor: url("@/assets/skins/forever/cursors/volbar.cur"), ns-resize; }
+
+:root[data-skin="forever"] .knob { cursor: url("@/assets/skins/forever/cursors/volbal.cur"), ns-resize; }
+
+:root[data-skin="forever"] input[type="range"] { cursor: url("@/assets/skins/forever/cursors/posbar.cur"), pointer; }
+
+:root[data-skin="tetris"] body,
+:root[data-skin="tetris"] .sp,
+:root[data-skin="tetris"] [role="dialog"] { cursor: url("@/assets/skins/tetris/cursors/normal.cur"), default; }
+
+@keyframes tetris-titlebar {
+  0.00% { cursor: url("@/assets/skins/tetris/cursors/titlebar-0.cur"), default; }
+  8.33% { cursor: url("@/assets/skins/tetris/cursors/titlebar-1.cur"), default; }
+  16.67% { cursor: url("@/assets/skins/tetris/cursors/titlebar-2.cur"), default; }
+  25.00% { cursor: url("@/assets/skins/tetris/cursors/titlebar-3.cur"), default; }
+  33.33% { cursor: url("@/assets/skins/tetris/cursors/titlebar-4.cur"), default; }
+  41.67% { cursor: url("@/assets/skins/tetris/cursors/titlebar-5.cur"), default; }
+  50.00% { cursor: url("@/assets/skins/tetris/cursors/titlebar-6.cur"), default; }
+  58.33% { cursor: url("@/assets/skins/tetris/cursors/titlebar-7.cur"), default; }
+  66.67% { cursor: url("@/assets/skins/tetris/cursors/titlebar-8.cur"), default; }
+  75.00% { cursor: url("@/assets/skins/tetris/cursors/titlebar-9.cur"), default; }
+  83.33% { cursor: url("@/assets/skins/tetris/cursors/titlebar-10.cur"), default; }
+  91.67% { cursor: url("@/assets/skins/tetris/cursors/titlebar-11.cur"), default; }
+}
+
+:root[data-skin="tetris"] .sp__bar,
+:root[data-skin="tetris"] .panel__title { cursor: url("@/assets/skins/tetris/cursors/titlebar-0.cur"), default; }
+
+:root[data-skin="tetris"] .sp__bar:hover,
+:root[data-skin="tetris"] .panel__title:hover { animation: tetris-titlebar 2.00s step-end infinite; }
+
+:root[data-skin="tetris"] button:not(:disabled),
+:root[data-skin="tetris"] .sp__row--button,
+:root[data-skin="tetris"] .sp__row--switch { cursor: url("@/assets/skins/tetris/cursors/winbut.cur"), pointer; }
+
+:root[data-skin="tetris"] [role="dialog"] > div:first-child > button:not(:disabled) { cursor: url("@/assets/skins/tetris/cursors/close.cur"), pointer; }
+
+@keyframes tetris-songname {
+  0.00% { cursor: url("@/assets/skins/tetris/cursors/songname-0.cur"), text; }
+  16.67% { cursor: url("@/assets/skins/tetris/cursors/songname-1.cur"), text; }
+  33.33% { cursor: url("@/assets/skins/tetris/cursors/songname-2.cur"), text; }
+  50.00% { cursor: url("@/assets/skins/tetris/cursors/songname-3.cur"), text; }
+  66.67% { cursor: url("@/assets/skins/tetris/cursors/songname-4.cur"), text; }
+  83.33% { cursor: url("@/assets/skins/tetris/cursors/songname-5.cur"), text; }
+}
+
+:root[data-skin="tetris"] button.strip__label,
+:root[data-skin="tetris"] button.bus__name,
+:root[data-skin="tetris"] button.strip__device,
+:root[data-skin="tetris"] button.bus__device { cursor: url("@/assets/skins/tetris/cursors/songname-0.cur"), text; }
+
+:root[data-skin="tetris"] button.strip__label:hover,
+:root[data-skin="tetris"] button.bus__name:hover,
+:root[data-skin="tetris"] button.strip__device:hover,
+:root[data-skin="tetris"] button.bus__device:hover { animation: tetris-songname 1.00s step-end infinite; }
+
+@keyframes tetris-volbar {
+  0.00% { cursor: url("@/assets/skins/tetris/cursors/volbar-0.cur"), ns-resize; }
+  16.67% { cursor: url("@/assets/skins/tetris/cursors/volbar-1.cur"), ns-resize; }
+  33.33% { cursor: url("@/assets/skins/tetris/cursors/volbar-2.cur"), ns-resize; }
+  50.00% { cursor: url("@/assets/skins/tetris/cursors/volbar-3.cur"), ns-resize; }
+  66.67% { cursor: url("@/assets/skins/tetris/cursors/volbar-4.cur"), ns-resize; }
+  83.33% { cursor: url("@/assets/skins/tetris/cursors/volbar-5.cur"), ns-resize; }
+}
+
+:root[data-skin="tetris"] .fader { cursor: url("@/assets/skins/tetris/cursors/volbar-0.cur"), ns-resize; }
+
+:root[data-skin="tetris"] .fader:hover { animation: tetris-volbar 1.00s step-end infinite; }
+
+@keyframes tetris-volbal {
+  0.00% { cursor: url("@/assets/skins/tetris/cursors/volbal-0.cur"), ns-resize; }
+  16.67% { cursor: url("@/assets/skins/tetris/cursors/volbal-1.cur"), ns-resize; }
+  33.33% { cursor: url("@/assets/skins/tetris/cursors/volbal-2.cur"), ns-resize; }
+  50.00% { cursor: url("@/assets/skins/tetris/cursors/volbal-3.cur"), ns-resize; }
+  66.67% { cursor: url("@/assets/skins/tetris/cursors/volbal-4.cur"), ns-resize; }
+  83.33% { cursor: url("@/assets/skins/tetris/cursors/volbal-5.cur"), ns-resize; }
+}
+
+:root[data-skin="tetris"] .knob { cursor: url("@/assets/skins/tetris/cursors/volbal-0.cur"), ns-resize; }
+
+:root[data-skin="tetris"] .knob:hover { animation: tetris-volbal 1.00s step-end infinite; }
+
+@keyframes tetris-posbar {
+  0.00% { cursor: url("@/assets/skins/tetris/cursors/posbar-0.cur"), pointer; }
+  16.67% { cursor: url("@/assets/skins/tetris/cursors/posbar-1.cur"), pointer; }
+  33.33% { cursor: url("@/assets/skins/tetris/cursors/posbar-2.cur"), pointer; }
+  50.00% { cursor: url("@/assets/skins/tetris/cursors/posbar-3.cur"), pointer; }
+  66.67% { cursor: url("@/assets/skins/tetris/cursors/posbar-4.cur"), pointer; }
+  83.33% { cursor: url("@/assets/skins/tetris/cursors/posbar-5.cur"), pointer; }
+}
+
+:root[data-skin="tetris"] input[type="range"] { cursor: url("@/assets/skins/tetris/cursors/posbar-0.cur"), pointer; }
+
+:root[data-skin="tetris"] input[type="range"]:hover { animation: tetris-posbar 1.00s step-end infinite; }

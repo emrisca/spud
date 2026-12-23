@@ -1,0 +1,139 @@
+/* Themes built from Winamp skins. One set of rules; each skin supplies its own
+   sprites (cut from the .wsz, see its CREDITS.txt), colours and analyser ramp. */
+:root[data-skin="xbox"] {
+  --bezel: #161c19; --panel: #161c19; --well: #353d38; --sub: #353d38;
+  --ink: #e6ede8; --ink-2: #e6ede8; --ink-3: #aab6ae;
+  --accent: #8fe32c; --accent-soft: #353d38; --moss: #8fe32c; --flag: #ff6a5a;
+  --hairline: #4a524c; --hairline-strong: #4a524c;
+  --lcd-bg: #000; --lcd: #9be24a; --strip-bg: rgb(28 36 32 / .88);
+  --art-wall: url("@/assets/skins/xbox/wall.png"); --art-hero: url("@/assets/skins/xbox/hero.png"); --art-mark: url("@/assets/skins/xbox/mark.png");
+  --art-slot: url("@/assets/skins/xbox/slot.png"); --art-thumb: url("@/assets/skins/xbox/thumb.png");
+  --wall-size: cover; --ramp: #323634, #363a39, #3c3e3e, #424444, #323634, #4f5050, #555756, #5c5d5d, #626362, #323634, #6e6f6f, #747675, #7b7c7c, #323634, #323634, #b5b4b4;
+}
+:root[data-skin="ps2"] {
+  --bezel: #000040; --panel: #000040; --well: #141c70; --sub: #141c70;
+  --ink: #eaeeff; --ink-2: #eaeeff; --ink-3: #b4bce4;
+  --accent: #3fa0ff; --accent-soft: #141c70; --moss: #3fa0ff; --flag: #ff6a5a;
+  --hairline: #3b4488; --hairline-strong: #3b4488;
+  --lcd-bg: #00001c; --lcd: #4fb0ff; --strip-bg: rgb(0 0 56 / .8);
+  --art-wall: url("@/assets/skins/ps2/wall.png"); --art-hero: url("@/assets/skins/ps2/hero.png"); --art-mark: url("@/assets/skins/ps2/mark.png");
+  --art-slot: url("@/assets/skins/ps2/slot.png"); --art-thumb: url("@/assets/skins/ps2/thumb.png");
+  --wall-size: cover; --ramp: #3399ff, #003366, #003366, #003366, #003366, #003366, #0066cc, #0066cc, #0066cc, #0066cc, #0066cc, #3399ff, #3399ff, #3399ff, #3399ff, #3399ff;
+}
+:root[data-skin="forever"] {
+  --bezel: #8d70bd; --panel: #8d70bd; --well: #c6adef; --sub: #c6adef;
+  --ink: #140b22; --ink-2: #140b22; --ink-3: #2e2045;
+  --accent: #35175e; --accent-soft: #c6adef; --moss: #35175e; --flag: #ff6a5a;
+  --hairline: #4a3670; --hairline-strong: #4a3670;
+  --lcd-bg: #8a9169; --lcd: #14100a; --strip-bg: rgb(184 156 228 / .9);
+  --art-wall: url("@/assets/skins/forever/wall.png"); --art-hero: url("@/assets/skins/forever/hero.png"); --art-mark: url("@/assets/skins/forever/mark.png");
+  --art-slot: url("@/assets/skins/forever/slot.png"); --art-thumb: url("@/assets/skins/forever/thumb.png");
+  --wall-size: 100% 100%; --ramp: #8c9569, #8c9569, #788458, #8c9569, #687050, #8c9569, #585c40, #8c9569, #484c38, #8c9569, #383c28, #8c9569, #303428, #8c9569, #282818, #22241a;
+}
+:root[data-skin="forever"] { color-scheme: light; }
+:root[data-skin="memorial"] {
+  --bezel: #000; --panel: #000; --well: #161d36; --sub: #161d36;
+  --ink: #eef1fa; --ink-2: #eef1fa; --ink-3: #aab4d4;
+  --accent: #eec400; --accent-soft: #161d36; --moss: #eec400; --flag: #ff6a5a;
+  --hairline: #323e68; --hairline-strong: #323e68;
+  --lcd-bg: #000; --lcd: #eec400; --strip-bg: rgb(8 12 24 / .9);
+  --art-wall: url("@/assets/skins/memorial/wall.png"); --art-hero: url("@/assets/skins/memorial/hero.png"); --art-mark: url("@/assets/skins/memorial/mark.png");
+  --art-slot: url("@/assets/skins/memorial/slot.png"); --art-thumb: url("@/assets/skins/memorial/thumb.png");
+  --wall-size: cover; --ramp: #323e68, #2a4b73, #274b79, #244b7f, #214b85, #1e4b8b, #1b4b91, #184b97, #154b9d, #124ba3, #0f4ba9, #0c4baf, #094bb5, #064bbb, #034bc1, #004bc7;
+}
+:root[data-skin="tetris"] {
+  --bezel: #0c1440; --panel: #0c1440; --well: #1a2464; --sub: #1a2464;
+  --ink: #fff; --ink-2: #fff; --ink-3: #c3c9ee;
+  --accent: #fbca04; --accent-soft: #1a2464; --moss: #fbca04; --flag: #ff6a5a;
+  --hairline: #9a96b4; --hairline-strong: #9a96b4;
+  --lcd-bg: #000; --lcd: #fbca04; --strip-bg: rgb(6 10 36 / .9);
+  --art-wall: url("@/assets/skins/tetris/wall.png"); --art-hero: url("@/assets/skins/tetris/hero.png"); --art-mark: url("@/assets/skins/tetris/mark.png");
+  --art-slot: url("@/assets/skins/tetris/slot.png"); --art-thumb: url("@/assets/skins/tetris/thumb.png");
+  --wall-size: 180px 120px; --ramp: #bbbb00, #f2f200, #f2f200, #f2f200, #0070df, #42a0ff, #42a0ff, #42a0ff, #e10000, #ff5151, #ff5151, #ff5151, #00dd00, #00ff00, #00ff00, #00ff00;
+}
+:root[data-skin="tetris"] .sp :is(.sp__bar, .panel) { border: 5px solid transparent; border-image: url("@/assets/skins/tetris/frame.png") 8 / 5px round; }
+
+:root[data-winamp] { color-scheme: dark; --font-sans: Tahoma, "Segoe UI", sans-serif; --font-mono: "Lucida Console", Consolas, monospace; --shadow-lift: none; --shadow-row: inset 0 0 0 1px var(--hairline); --shadow-cap: var(--shadow-row); --shadow-well: var(--shadow-row); }
+:root[data-winamp] .sp { background: var(--panel) var(--art-wall) center / var(--wall-size); }
+:root[data-winamp] .sp__bar { border-radius: 2px; border: 2px solid var(--hairline); background: var(--art-hero) center / auto 34px no-repeat, var(--panel); image-rendering: pixelated; }
+:root[data-winamp] .sp__mark { width: 34px; height: 34px; background-image: var(--art-mark); }
+:root[data-winamp] .sp__name { letter-spacing: 0.2em; text-transform: uppercase; }
+:root[data-winamp] :is(.sp__pill, .sp__clock) { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 0; background: var(--lcd-bg); color: var(--lcd); box-shadow: var(--shadow-row); font-family: var(--font-mono); }
+:root[data-winamp] .sp__dot { background: currentColor; }
+:root[data-winamp] .sp__icon { background: var(--well); color: var(--ink); box-shadow: var(--shadow-row); }
+:root[data-winamp] .sp__foot { color: var(--ink); background: var(--panel); padding: 3px 8px; }
+:root[data-winamp] .panel { border: 2px solid var(--hairline); background: var(--panel) var(--art-wall) center / var(--wall-size); image-rendering: pixelated; }
+:root[data-winamp] .panel__title { background: var(--panel); color: var(--accent); letter-spacing: 0.14em; text-transform: uppercase; }
+:root[data-winamp] .panel__icon { background-image: var(--art-thumb); }
+:root[data-winamp] .panel__note { letter-spacing: 0; text-transform: none; color: var(--ink-3); }
+:root[data-winamp] .panel__count { padding: 0 6px; background: var(--lcd-bg); color: var(--lcd); }
+:root[data-winamp] .strip { border-radius: 2px; background: var(--strip-bg); box-shadow: inset 0 0 0 1px var(--hairline); }
+:root[data-winamp] .console__bus-panel { background: var(--strip-bg); }
+:root[data-winamp] .strip__number { background: var(--accent); color: var(--panel); }
+:root[data-winamp] :is(.mini, .route, .chip, .bus__device, .bus__key, .app-row__mute) { border-radius: 2px; background: var(--well); color: var(--ink); box-shadow: var(--shadow-row); }
+:root[data-winamp] :is(.mini, .route, .chip)[aria-pressed="true"] { background: var(--accent); color: var(--panel); font-weight: 700; }
+:root[data-winamp] .mini--mute[aria-pressed="true"] { background: var(--flag); color: #1a0400; }
+:root[data-winamp] .route:disabled { background: none; color: var(--ink-3); }
+:root[data-winamp] .bus__key--virtual { background: var(--lcd-bg); color: var(--lcd); }
+:root[data-winamp] :is(.strip__readout, .bus__db) { padding: 3px 0; background: var(--lcd-bg); color: var(--lcd); }
+:root[data-winamp] :is(.strip__db, .strip__unit) { color: var(--lcd); }
+:root[data-winamp] :is(.strip__eq, .strip__apps) { background: var(--strip-bg); }
+:root[data-winamp] .meter { border-radius: 0; background: #000; }
+:root[data-winamp] .meter__mask { background: #000; }
+:root[data-winamp] .meter__column { background: linear-gradient(to top, var(--ramp)); }
+:root[data-winamp] .meter::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to top, transparent 0 3px, #000 3px 4px); }
+:root[data-winamp] .fader__slot { width: 14px; border-radius: 0; box-shadow: none; background: var(--art-slot) center / 100% 100%; image-rendering: pixelated; }
+:root[data-winamp] .fader__fill { display: none; }
+:root[data-winamp] .fader__tick { background: var(--ink-3); }
+:root[data-winamp] .fader__thumb { width: 18px; height: 18px; border-radius: 0; box-shadow: 0 2px 3px #000a; background: var(--art-thumb) center / 100% 100%; image-rendering: pixelated; }
+:root[data-winamp] .fader__thumb span { display: none; }
+:root[data-winamp] .knob { background: var(--well); box-shadow: inset 0 0 0 2px var(--hairline); }
+:root[data-winamp] .knob__pointer { background: var(--accent); }
+:root[data-winamp] .sp__empty { margin: auto; padding: 24px; background: var(--panel); box-shadow: var(--shadow-row); }
+:root[data-winamp] .sp__empty::before { background-image: var(--art-hero); image-rendering: pixelated; }
+:root[data-winamp] [role="dialog"] { border: 2px solid var(--hairline); border-radius: 2px; background: var(--panel); color: var(--ink); }
+:root[data-winamp] [role="dialog"] :is(h2, h3) { color: var(--accent); }
+
+:root[data-winamp] .strip__label { font-size: 10px; letter-spacing: -0.01em; }
+:root[data-skin="memorial"] .sp .sp__bar { height: 68px; background-size: auto 62px; }
+
+/* ── clarity pass ─────────────────────────────────────────────────
+   Every slider has a lit track and a bright-edged cap over the skin's
+   sprite; panels are solid casing colours so art never sits under text. */
+:root[data-winamp] .fader__slot { outline: 1px solid var(--edge); outline-offset: 0; }
+:root[data-winamp] .fader__fill { display: block; width: 4px; border-radius: 0; background: var(--accent); opacity: .9; }
+:root[data-winamp] .fader__thumb { width: 24px; height: 18px; outline: 2px solid var(--cap); outline-offset: -1px; image-rendering: pixelated; }
+:root[data-winamp] .fader__tick { background: var(--ink-2); }
+:root[data-winamp] .param__range::-webkit-slider-runnable-track { height: 8px; border-radius: 0; background: var(--lcd-bg); box-shadow: inset 0 0 0 1px var(--edge); }
+:root[data-winamp] .param__range::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -5px; border-radius: 0; background: var(--art-thumb) center / 100% 100%; box-shadow: 0 0 0 2px var(--cap); image-rendering: pixelated; }
+:root[data-winamp] .app-row__vol::-webkit-slider-runnable-track { height: 6px; border-radius: 0; background: var(--lcd-bg); box-shadow: inset 0 0 0 1px var(--edge); }
+:root[data-winamp] .app-row__vol::-webkit-slider-thumb { width: 12px; height: 16px; margin-top: -5px; border-radius: 0; background: var(--cap); box-shadow: 0 0 0 1px #000; }
+:root[data-winamp] .knob { box-shadow: inset 0 0 0 2px var(--edge); }
+:root[data-winamp] .knob__pointer { background: var(--cap); }
+:root[data-winamp] .panel { background: var(--case); image-rendering: auto; }
+:root[data-winamp] .panel__title { background: var(--title); padding-block: 4px; }
+:root[data-winamp] :is(.strip, .console__bus-panel) { background: var(--strip-bg); }
+:root[data-winamp] .sp__bar { background-color: var(--panel); }
+:root[data-winamp] :is(.mini, .route, .chip, .bus__device, .bus__key, .app-row__mute) { box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 #0009; }
+:root[data-skin="xbox"] { --edge: #6b776f; --cap: #b6f25a; --case: linear-gradient(#39423d, #1d2320 45%, #121715); --title: linear-gradient(#454f49, #232a26); --hi: #ffffff33; }
+:root[data-skin="ps2"] { --edge: #5466c8; --cap: #9fd0ff; --case: linear-gradient(#141c78, #000040 40%, #000028); --title: linear-gradient(90deg, #1a2590, #000040); --hi: #8ea0ff55; }
+:root[data-skin="forever"] { --edge: #4a3670; --cap: #2a0f52; --case: linear-gradient(#a98cd8, #8d70bd); --title: linear-gradient(#c6adef, #9a7ccc); --hi: #ffffffaa; }
+:root[data-skin="memorial"] { --edge: #3f5f8f; --cap: #eec400; --case: #05070d; --title: linear-gradient(#141d36, #05070d); --hi: #ffffff22; }
+:root[data-skin="tetris"] { --edge: #8f8cb4; --cap: #fbca04; --case: #0b1236; --title: #400c14; --hi: #ffffff33; }
+
+/* XBOX2: ribbed casing edge, and the jewel fascia in the header. */
+:root[data-skin="xbox"] .sp { background: url("@/assets/skins/xbox/ribs.png") left top / 14px auto repeat-y, url("@/assets/skins/xbox/ribs.png") right top / 14px auto repeat-y, radial-gradient(ellipse at 50% 0, #2b342f, #0b0f0d 70%); }
+:root[data-skin="xbox"] .sp .sp__bar { height: 64px; background: url("@/assets/skins/xbox/hero.png") center / auto 38px no-repeat, linear-gradient(#2c3430, #121715); }
+:root[data-skin="xbox"] .panel { border-radius: 10px; overflow: hidden; }
+:root[data-skin="xbox"] :is(.mini, .route, .chip) { border-radius: 9px; }
+/* Memorial: plain black, the art kept to the header. */
+:root[data-skin="memorial"] .sp { background: #000; }
+:root[data-skin="memorial"] .sp .sp__bar { height: 84px; background: url("@/assets/skins/memorial/hero.png") center / auto 80px no-repeat, #000; }
+/* Music Forever: the lilac handset. */
+:root[data-skin="forever"] .sp { background: linear-gradient(#b497e2, #7b5fac); }
+:root[data-skin="forever"] .sp .sp__bar { border-radius: 14px; background: url("@/assets/skins/forever/hero.png") center / auto 40px no-repeat, linear-gradient(#c6adef, #9a7ccc); }
+:root[data-skin="forever"] .panel { border-radius: 14px; overflow: hidden; }
+:root[data-skin="forever"] :is(.strip__label, .strip__device, .bus__name) { background: var(--lcd-bg); color: #14100a; }
+/* Tetris Amp: riveted silver pipe round each well. */
+:root[data-skin="tetris"] .sp :is(.sp__bar, .panel) { border: 6px solid transparent; border-image: url("@/assets/skins/tetris/frame.png") 6 / 6px stretch; }
+@media (max-height: 720px) { :root[data-skin="memorial"] .sp .sp__bar { height: 56px; background-size: auto 52px; } }

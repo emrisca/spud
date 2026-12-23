@@ -1,0 +1,97 @@
+/* Expensive Hi-Fi, built from the sprites of the Winamp skin of that name by
+   Will Mooney (see ../assets/skins/hifi/CREDITS.txt): silver separates, black
+   displays, blue readouts. */
+
+:root[data-skin="hifi"] {
+  --bezel: #3a3a3a;
+  --panel: #c4c4c4;
+  --well: #cfcfcf;
+  --sub: #b4b4b4;
+  --ink: #0c0c0c;
+  --ink-2: #1c1c1c;
+  --ink-3: #383838;
+  --accent: #000096;
+  --accent-soft: #c8c8ff;
+  --moss: #1c1c9c;
+  --flag: #8c0000;
+  --lcd: #9d9dff;
+  --hairline: #7a7a7a;
+  --hairline-strong: #555555;
+  --font-sans: Arial, "Segoe UI", sans-serif;
+  --font-mono: "Lucida Console", Consolas, monospace;
+  --raised: inset 1px 1px #efefef, inset -1px -1px #666, 0 1px 1px #0005;
+  --shadow-lift: var(--raised);
+  --shadow-row: var(--raised);
+  --shadow-cap: var(--raised);
+  --shadow-well: inset 1px 1px #222, inset -1px -1px #eee;
+  color-scheme: light;
+}
+
+[data-skin="hifi"] .sp { background: #2b2b2b linear-gradient(#444, #1e1e1e); }
+[data-skin="hifi"] :is(.sp__bar, .panel) {
+  border-style: solid;
+  border-width: 22px 14px 24px;
+  border-image: url("@/assets/skins/hifi/plate.png") 22 14 24 14 fill / 22px 14px 24px 14px stretch;
+  image-rendering: pixelated;
+  background: none;
+  box-shadow: 0 3px 8px #000a;
+  border-radius: 0;
+}
+[data-skin="hifi"] .sp__bar { height: 56px; border-width: 8px 14px; border-image-width: 22px 14px 24px 14px; padding: 0 6px; }
+[data-skin="hifi"] .sp__name { font-size: 15px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; }
+[data-skin="hifi"] .sp__mark { width: 34px; height: 34px; background-image: url("@/assets/skins/hifi/knob.png"); border-radius: 50%; }
+[data-skin="hifi"] :is(.sp__pill, .sp__clock) {
+  height: 26px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 0;
+  border: 4px solid transparent; border-image: url("@/assets/skins/hifi/display.png") 4 fill / 4px;
+  background: none; box-shadow: none; color: var(--lcd); font-family: var(--font-mono);
+}
+[data-skin="hifi"] .sp__pill--failed { color: #ff8a8a; }
+[data-skin="hifi"] .sp__dot { background: currentColor; }
+[data-skin="hifi"] .sp__icon { width: 30px; height: 30px; border-radius: 50%; background: url("@/assets/skins/hifi/button.png") center / 100% 100%; color: #000; }
+[data-skin="hifi"] .sp__foot { color: #b8b8b8; }
+
+[data-skin="hifi"] .panel { border-width: 8px 14px 14px; border-image-width: 22px 14px 24px 14px; }
+[data-skin="hifi"] .panel__title { letter-spacing: 0.18em; text-transform: uppercase; color: #222; }
+[data-skin="hifi"] .panel__icon { width: 11px; height: 11px; background-image: url("@/assets/skins/hifi/led-on.png"); border-radius: 50%; }
+[data-skin="hifi"] .panel__note { letter-spacing: 0; text-transform: none; }
+[data-skin="hifi"] .panel__count { padding: 1px 6px; background: #000; color: var(--lcd); font-family: var(--font-mono); letter-spacing: 0; }
+[data-skin="hifi"] .panel__body { padding: 2px 0 0; }
+
+[data-skin="hifi"] .strip { border-radius: 2px; background: linear-gradient(90deg, #b0b0b0, #d6d6d6 45%, #bcbcbc); }
+[data-skin="hifi"] .strip__number { background: #000; color: var(--lcd); border-radius: 1px; }
+[data-skin="hifi"] :is(.mini, .route, .chip, .bus__device, .bus__key, .app-row__mute) { border-radius: 2px; color: #0c0c0c; background: linear-gradient(#eee, #b6b6b6 55%, #a2a2a2); box-shadow: var(--raised); }
+[data-skin="hifi"] :is(.mini, .route, .chip)[aria-pressed="true"] { background: #000; color: #b4b4ff; box-shadow: inset 0 0 4px #0000ff, 0 1px #eee; font-weight: 700; }
+[data-skin="hifi"] .mini--mute[aria-pressed="true"] { color: #ff8a8a; box-shadow: inset 0 0 4px #f00, 0 1px #eee; }
+[data-skin="hifi"] .mini--solo[aria-pressed="true"] { color: #fff; }
+[data-skin="hifi"] .route:disabled { background: none; box-shadow: inset 0 0 0 1px #888; color: #444; }
+[data-skin="hifi"] .bus__key--virtual { background: #000; color: var(--lcd); }
+[data-skin="hifi"] :is(.strip__readout, .bus__db) { border: 4px solid transparent; border-image: url("@/assets/skins/hifi/display.png") 4 fill / 4px; color: var(--lcd); }
+[data-skin="hifi"] :is(.strip__db, .strip__unit) { color: var(--lcd); }
+[data-skin="hifi"] :is(.strip__eq, .strip__apps) { background: #c6c6c6; box-shadow: inset 1px 1px #777, inset -1px -1px #eee; }
+
+/* viscolor.txt: the analyser runs from pure blue up to near white. */
+[data-skin="hifi"] .meter { border-radius: 0; background: #000; }
+[data-skin="hifi"] .meter__mask { background: #000; }
+[data-skin="hifi"] .meter__column { background: linear-gradient(to top, #0000ff, #3c3cff 20%, #7878ff 45%, #b4b4ff 70%, #d2d2ff 84%, #ff5a5a 90%); }
+[data-skin="hifi"] .meter::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to top, transparent 0 2px, #000 2px 3px); }
+
+[data-skin="hifi"] .fader__slot { width: 14px; border-radius: 0; box-shadow: none; background: url("@/assets/skins/hifi/slot.png") center / 100% 100%; image-rendering: pixelated; }
+[data-skin="hifi"] .fader__fill { display: none; }
+[data-skin="hifi"] .fader__tick { background: #222; }
+[data-skin="hifi"] .fader__thumb { width: 18px; height: 18px; border-radius: 0; box-shadow: 0 2px 3px #0008; background: url("@/assets/skins/hifi/thumb.png") center / 100% 100%; image-rendering: pixelated; }
+[data-skin="hifi"] .fader:active .fader__thumb { background-image: url("@/assets/skins/hifi/thumb-down.png"); }
+[data-skin="hifi"] .fader__thumb span { display: none; }
+
+[data-skin="hifi"] .knob { box-shadow: none; background: url("@/assets/skins/hifi/knob.png") center / 112% 112%; }
+[data-skin="hifi"] .knob__pointer { width: 3px; height: 8px; margin-left: -1.5px; bottom: 58%; transform-origin: 50% 160%; background: #000096; }
+
+[data-skin="hifi"] .sp__empty { margin: auto; padding: 24px; background: #c4c4c4; box-shadow: var(--raised); }
+[data-skin="hifi"] .sp__empty::before { width: 222px; height: 222px; background-image: url("@/assets/skins/hifi/knob.png"); border-radius: 50%; }
+
+[data-skin="hifi"] [role="dialog"] { border: 1px solid #555; border-radius: 2px; background: linear-gradient(90deg, #b8b8b8, #dcdcdc 45%, #c0c0c0); color: #0c0c0c; }
+[data-skin="hifi"] [role="dialog"] h2 { text-transform: uppercase; letter-spacing: 0.18em; }
+
+/* Narrower cheeks than the panels draw by default, so strip names fit. */
+[data-skin="hifi"] .panel { border-inline-width: 9px; }
+[data-skin="hifi"] .console { gap: 6px; }
+[data-skin="hifi"] .strip__label { font-size: 10px; letter-spacing: -0.02em; }

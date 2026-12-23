@@ -1,0 +1,105 @@
+/* See-through layer for the Winamp skins: the skin's own art drifts behind
+   glass panels. The numbers come from the Appearance sliders. */
+.tune { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.tune__row { display: grid; grid-template-columns: 130px 1fr 48px; align-items: center; gap: 10px; font-size: 12px; }
+.tune__row input[type="checkbox"] { justify-self: start; accent-color: var(--accent); }
+.tune__row output { text-align: right; font-variant-numeric: tabular-nums; }
+.tune__swatches { display: flex; gap: 8px; }
+.tune__swatch { width: 22px; height: 22px; border: 0; border-radius: 50%; background: conic-gradient(#8fe32c, #3fa0ff, #ff7ab6, #fbca04, #8fe32c); box-shadow: inset 0 0 0 1px #0006; }
+.tune__swatch[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tune__reset { align-self: flex-start; padding: 4px 12px; }
+
+:root[data-winamp] .sp { position: relative; isolation: isolate; }
+:root[data-winamp] .sp::before { content: ""; position: absolute; inset: -48px; z-index: -1; pointer-events: none; background: var(--art-back) center / cover; opacity: var(--fx-art); filter: blur(var(--fx-blur)) saturate(1.35); animation: fx-drift 38s ease-in-out infinite alternate; }
+:root[data-winamp] .sp::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: var(--fx-art); }
+:root[data-winamp] .sp .panel { border-radius: var(--fx-corners); overflow: hidden; background: linear-gradient(color-mix(in srgb, var(--c1) var(--fx-glass), transparent), color-mix(in srgb, var(--c2) var(--fx-glass), transparent)); box-shadow: 0 8px 28px #0006, inset 0 1px 0 #ffffff26; }
+:root[data-winamp] .sp .panel__title { background: color-mix(in srgb, var(--c1) 40%, transparent); }
+:root[data-winamp] .sp .sp__bar { border-radius: var(--fx-corners); background-color: color-mix(in srgb, var(--c2) var(--fx-glass), transparent); box-shadow: 0 6px 22px #0005, inset 0 1px 0 #ffffff26; }
+:root[data-winamp] .sp :is(.strip, .console__bus-panel) { border-radius: calc(var(--fx-corners) * .7); background: color-mix(in srgb, var(--c2) calc(var(--fx-glass) * .8), transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--edge) 55%, transparent); transition: background-color .25s, box-shadow .25s, transform .25s; }
+:root[data-winamp] .sp .strip:hover { box-shadow: inset 0 0 0 1px var(--cap), 0 6px 18px #0006; transform: translateY(-2px); }
+:root[data-winamp] .sp :is(.strip__eq, .strip__apps) { border-radius: calc(var(--fx-corners) * .6); background: color-mix(in srgb, var(--c2) 45%, transparent); }
+:root[data-winamp] .sp .sp__foot { background: color-mix(in srgb, var(--c2) var(--fx-glass), transparent); border-radius: calc(var(--fx-corners) * .5); }
+:root[data-winamp] :is(.mini, .route, .chip, .bus__device, .bus__key, .app-row__mute, .strip__readout, .bus__db, .sp__pill, .sp__clock, .sp__icon) { border-radius: min(var(--fx-corners), 9px); transition: background-color .18s, color .18s, filter .18s, transform .12s; }
+:root[data-winamp] :is(.mini, .route, .chip, .bus__key, .app-row__mute, .sp__icon):not(:disabled):hover { filter: brightness(1.3); }
+:root[data-winamp] :is(.mini, .route, .chip, .bus__key, .app-row__mute, .sp__icon):not(:disabled):active { transform: scale(.93); }
+:root[data-winamp] .fader__thumb { border-radius: 5px; transition: scale .15s, box-shadow .15s; }
+:root[data-winamp] .fader:is(:hover, :focus-visible) .fader__thumb { scale: 1.14; box-shadow: 0 0 12px var(--cap); }
+:root[data-winamp] .fader__fill { box-shadow: 0 0 8px var(--accent); }
+:root[data-winamp] .fader__slot { border-radius: 5px; }
+:root[data-winamp] .meter { border-radius: 3px; }
+:root[data-winamp] .meter__mask { transition: height 90ms linear; }
+:root[data-winamp] [role="dialog"] { border-radius: var(--fx-corners); background: color-mix(in srgb, var(--panel) 86%, transparent); backdrop-filter: blur(18px) saturate(1.3); }
+@keyframes fx-drift { from { transform: scale(1) translate(-1.5%, -1%); } to { transform: scale(1.09) translate(1.5%, 1%); } }
+@keyframes fx-breathe { 0%, 100% { filter: brightness(.7); } 50% { filter: brightness(1.25); } }
+@keyframes fx-flicker { 0%, 100% { filter: brightness(.9); } 30% { filter: brightness(1.12); } 55% { filter: brightness(.96); } 75% { filter: brightness(1.18); } }
+@keyframes fx-fall { to { background-position: 40px 720px, 210px 960px, 120px 480px, 330px 720px; } }
+@keyframes fx-float { to { background-position: 480px -360px, -300px -600px; } }
+:root[data-skin="xbox"] { --c1: #39423d; --c2: #101513; --art-back: url("@/assets/skins/xbox/back.png"); }
+:root[data-skin="ps2"] { --c1: #1a2590; --c2: #00002e; --art-back: url("@/assets/skins/ps2/back.png"); }
+:root[data-skin="forever"] { --c1: #b79be6; --c2: #9373c4; --art-back: url("@/assets/skins/forever/back.png"); }
+:root[data-skin="memorial"] { --c1: #141d36; --c2: #030509; --art-back: url("@/assets/skins/memorial/back.png"); }
+:root[data-skin="tetris"] { --c1: #2a1030; --c2: #0b1236; --art-back: url("@/assets/skins/tetris/back.png"); }
+
+/* XBOX2: the jewel's green light breathing behind the console. */
+:root[data-skin="xbox"] .sp::after { background: radial-gradient(circle at 18% 100%, #7ddc1f88, transparent 45%), radial-gradient(circle at 85% 0, #7ddc1f44, transparent 40%); animation: fx-breathe 6s ease-in-out infinite; }
+/* PS2: the startup screen's slow blue lights. */
+:root[data-skin="ps2"] .sp::after { background: radial-gradient(circle at 20% 30%, #3fa0ff55 0 2%, transparent 14%) 0 0 / 480px 360px, radial-gradient(circle at 70% 70%, #8cc8ff44 0 1%, transparent 9%) 0 0 / 300px 300px; animation: fx-float 46s linear infinite; }
+/* Music Forever: the skin's note mark floating up. */
+:root[data-skin="forever"] .sp::after { background: url("@/assets/skins/forever/mark.png") 0 0 / 48px 45px, url("@/assets/skins/forever/mark.png") 150px 200px / 32px 30px; background-repeat: repeat; opacity: calc(var(--fx-art) * .18); animation: fx-float 60s linear infinite; }
+/* Memorial: only the candlelight moves. */
+:root[data-skin="memorial"] .sp::after { background: radial-gradient(ellipse at 50% 0, #ffb3472e, transparent 55%); animation: fx-flicker 5s ease-in-out infinite; }
+/* Tetris: the skin's own blocks falling. */
+:root[data-skin="tetris"] .sp::after { background: url("@/assets/skins/tetris/mark.png") 40px 0 / 34px 48px, url("@/assets/skins/tetris/thumb.png") 210px 0 / 33px 33px, url("@/assets/skins/tetris/mark.png") 120px 0 / 17px 24px, url("@/assets/skins/tetris/thumb.png") 330px 0 / 22px 22px; background-repeat: repeat; image-rendering: pixelated; opacity: calc(var(--fx-art) * .35); animation: fx-fall 34s linear infinite; }
+
+:root[data-winamp][data-still] .sp::before, :root[data-winamp][data-still] .sp::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root[data-winamp] .sp::before, :root[data-winamp] .sp::after { animation: none; } :root[data-winamp] .sp .strip:hover { transform: none; } }
+
+/* ── the same controls for the three hand-built skins ─────────────── */
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp { position: relative; isolation: isolate; }
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp::before, :root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp::before { inset: -48px; opacity: var(--fx-art); filter: blur(var(--fx-blur)) saturate(1.3); animation: fx-drift 38s ease-in-out infinite alternate; }
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp::after { inset: 0; opacity: var(--fx-art); }
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) :is(.mini, .route, .chip, .bus__device, .bus__key, .app-row__mute, .strip__readout, .bus__db) { border-radius: min(var(--fx-corners), 9px); transition: filter .18s, transform .12s, background-color .18s; }
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) :is(.mini, .route, .chip, .bus__key, .app-row__mute):not(:disabled):hover { filter: brightness(1.08); }
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) :is(.mini, .route, .chip, .bus__key, .app-row__mute):not(:disabled):active { transform: scale(.93); }
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp .strip { border-radius: calc(var(--fx-corners) * .7); transition: transform .25s, box-shadow .25s; }
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp .strip:hover { transform: translateY(-2px); }
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .fader__thumb { transition: scale .15s; }
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .fader:is(:hover, :focus-visible) .fader__thumb { scale: 1.14; }
+:root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .meter__mask { transition: height 90ms linear; }
+
+/* Liminal Desk: the empty office seen through the windows. */
+:root[data-skin="liminal"] .sp { background: #008080; }
+:root[data-skin="liminal"] .sp::before { background: url("@/assets/skins/liminal-wallpaper.svg") center / cover; }
+:root[data-skin="liminal"] .sp::after { background: radial-gradient(ellipse at 50% -10%, #fff6, transparent 55%); animation: fx-flicker 7s steps(14) infinite; }
+:root[data-skin="liminal"] .sp .panel { border-radius: var(--fx-corners); overflow: hidden; background: color-mix(in srgb, #c0c0c0 var(--fx-glass), transparent); }
+:root[data-skin="liminal"] .sp .strip { background: color-mix(in srgb, #c0c0c0 var(--fx-glass), transparent); }
+:root[data-skin="liminal"] .sp .panel__title { background: linear-gradient(90deg, var(--pick, #08077b), color-mix(in srgb, var(--pick, #1084d0) 75%, #000)); border-radius: calc(var(--fx-corners) * .6); }
+:root[data-skin="liminal"] .sp .strip__number { background: var(--pick, #000080); }
+:root[data-skin="liminal"] .route[aria-pressed="true"] { background: var(--pick, #000080); }
+:root[data-skin="liminal"] .fader__fill { background: var(--pick, #1084d0); }
+
+/* Field Unit: the bench grid, with the unit's mark drifting over it. */
+:root[data-skin="field"] .sp { background: #abb5ba; }
+:root[data-skin="field"] .sp::before { background: url("@/assets/skins/field-grid.svg") 0 0 / 48px 48px; }
+:root[data-skin="field"] .sp::after { background: url("@/assets/skins/field-mark.svg") 0 0 / 120px 120px, url("@/assets/skins/field-screw.svg") 90px 160px / 40px 40px; opacity: calc(var(--fx-art) * .14); animation: fx-float 70s linear infinite; }
+:root[data-skin="field"] .sp .panel { border-radius: var(--fx-corners); overflow: hidden; background: color-mix(in srgb, #e5e7e6 var(--fx-glass), transparent); }
+:root[data-skin="field"] .sp .strip { background: color-mix(in srgb, #e5e7e6 var(--fx-glass), transparent); }
+:root[data-skin="field"] .sp__bar { border-radius: var(--fx-corners); }
+:root[data-skin="field"] :is(.mini, .route, .chip)[aria-pressed="true"] { background: var(--pick, #f7bd26); }
+:root[data-skin="field"] :is(.panel__count, .sp__icon) { background: var(--pick, #f7bd26); }
+:root[data-skin="field"] :is(.strip__number, .fader__fill) { background: var(--pick, #f05a24); }
+:root[data-skin="field"] .fader__thumb { background: var(--pick, #f7bd26); border-radius: min(var(--fx-corners), 6px); }
+
+/* Expensive Hi-Fi: smoked-silver plates in a dark listening room, lit by the
+   display's blue. The sprite frame stays; its solid middle gives way. */
+:root[data-skin="hifi"] .sp { background: #17171b; }
+:root[data-skin="hifi"] .sp::before { background: url("@/assets/skins/hifi/knob.png") 8% 82% / 520px no-repeat, url("@/assets/skins/hifi/knob.png") 94% 6% / 380px no-repeat, linear-gradient(135deg, #555, #111 60%); }
+:root[data-skin="hifi"] .sp::after { background: radial-gradient(circle at 75% 105%, color-mix(in srgb, var(--pick, #3c3cff) 60%, transparent), transparent 50%), radial-gradient(circle at 15% -5%, color-mix(in srgb, var(--pick, #7878ff) 40%, transparent), transparent 40%); animation: fx-breathe 8s ease-in-out infinite; }
+:root[data-skin="hifi"] .sp :is(.sp__bar, .panel) { border-image: url("@/assets/skins/hifi/plate.png") 22 14 24 14 / 22px 14px 24px 14px stretch; border-radius: var(--fx-corners); background: color-mix(in srgb, #c6c6c6 var(--fx-glass), transparent); }
+:root[data-skin="hifi"] .sp .strip { background: linear-gradient(90deg, color-mix(in srgb, #b0b0b0 var(--fx-glass), transparent), color-mix(in srgb, #dcdcdc var(--fx-glass), transparent) 45%, color-mix(in srgb, #bcbcbc var(--fx-glass), transparent)); }
+:root[data-skin="hifi"] :is(.mini, .route, .chip)[aria-pressed="true"] { color: var(--pick, #b4b4ff); box-shadow: inset 0 0 5px var(--pick, #00f), 0 1px #eee; }
+:root[data-skin="hifi"] .meter__column { background: linear-gradient(to top, var(--pick, #0000ff), color-mix(in srgb, var(--pick, #7878ff) 70%, #fff) 60%, #d2d2ff 84%, #ff5a5a 90%); }
+
+:root[data-still]:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp::before, :root[data-still]:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp::before, :root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp::after { animation: none; } :root:is([data-skin="liminal"], [data-skin="field"], [data-skin="hifi"]) .sp .strip:hover { transform: none; } }

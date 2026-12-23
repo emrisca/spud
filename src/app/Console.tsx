@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Fader } from "./Fader";
 import { Knob } from "./Knob";
 import { Meter } from "./Meter";
@@ -66,45 +74,61 @@ export function Console({ snapshot, ...api }: ConsoleProps) {
   return (
     <ConsoleContext.Provider value={{ snapshot, ...api }}>
       <div className="console">
-        <div className="console__inputs">
-          <div className="console__heads" aria-hidden="true">
-            <span className="section-head" style={{ gridColumn: `span ${hardware.length}` }}>
-              Hardware inputs
-            </span>
-            <span
-              className="section-head section-head--virtual"
-              style={{ gridColumn: `span ${virtual.length}` }}
-            >
-              Virtual inputs
-            </span>
-          </div>
-          <div className="console__strips">
+        <Panel kind="hardware" title="Hardware inputs" count={hardware.length}>
+          <div className="console__strips" style={{ "--channels": hardware.length } as CSSProperties}>
             {hardware.map((strip) => (
               <HardwareColumn key={strip.index} strip={strip} />
             ))}
+          </div>
+        </Panel>
+        <Panel kind="virtual" title="Virtual inputs" count={virtual.length}>
+          <div className="console__strips" style={{ "--channels": virtual.length } as CSSProperties}>
             {virtual.map((strip) => (
               <VirtualColumn key={strip.index} strip={strip} />
             ))}
           </div>
-        </div>
-        <section className="console__buses" aria-label="Output buses">
-          {/* The same label row the inputs carry: without it the bus keys sat a row
-              higher than every strip, and the one block every route points at was
-              the only group with no name. */}
-          <div className="console__bus-head" aria-hidden="true">
-            <span className="section-head">Output buses</span>
-            {struck ? (
-              <span className="section-note">struck route = the input&rsquo;s own cable</span>
-            ) : null}
-          </div>
+        </Panel>
+        <Panel
+          kind="buses"
+          title="Output buses"
+          count={snapshot.buses.length}
+          note={struck ? "struck = own cable" : undefined}
+        >
           <div className="console__bus-panel">
             {snapshot.buses.map((bus) => (
               <BusColumn key={bus.index} bus={bus} />
             ))}
           </div>
-        </section>
+        </Panel>
       </div>
     </ConsoleContext.Provider>
+  );
+}
+
+/** One group of channels, drawn by each skin as a window or a hardware module. */
+function Panel({
+  kind,
+  title,
+  count,
+  note,
+  children,
+}: {
+  kind: "hardware" | "virtual" | "buses";
+  title: string;
+  count: number;
+  note?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`panel panel--${kind}`} aria-label={title}>
+      <h2 className="panel__title">
+        <span className="panel__icon" aria-hidden="true" />
+        <span className="panel__name">{title}</span>
+        {note ? <span className="panel__note">{note}</span> : null}
+        <span className="panel__count" aria-hidden="true">{count}</span>
+      </h2>
+      <div className="panel__body">{children}</div>
+    </section>
   );
 }
 
@@ -125,6 +149,7 @@ function StripHeader({ strip }: { strip: Strip }) {
 
   return (
     <header className="strip__head">
+      <span className="strip__number" aria-hidden="true">{strip.index + 1}</span>
       {editing ? (
         <input
           className="strip__label-input"

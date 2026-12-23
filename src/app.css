@@ -1,8 +1,7 @@
 /* Spud's console chrome.
 
-   Everything here reads the Interior material tokens (--bezel/--panel/--well,
-   --ink, --hairline, --accent, --moss, --flag) and Tailwind's stone ladder, so
-   the UI-Colors palette repaints the entire console without a second theme. */
+   Everything here reads the material tokens (--bezel/--panel/--well, --ink,
+   --hairline, --accent, --moss, --flag), which each skin in ./skins sets. */
 
 .sp {
   display: flex;

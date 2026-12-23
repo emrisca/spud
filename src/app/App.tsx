@@ -29,6 +29,20 @@ const Gear = () => (
   </svg>
 );
 
+/** Wall time, for the taskbar tray and the unit's readout. */
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 10_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <time className="sp__clock" dateTime={now.toISOString()}>
+      {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+    </time>
+  );
+}
+
 export function App() {
   return (
     <ThemeProvider>
@@ -285,14 +299,7 @@ function Shell() {
     <div className="sp">
       <header className="sp__bar">
         <div className="sp__brand">
-          <span className="sp__mark" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-              <path d="M3 2.5v11M8 2.5v11M13 2.5v11" />
-              <circle cx="3" cy="6" r="1.6" fill="currentColor" stroke="none" />
-              <circle cx="8" cy="10" r="1.6" fill="currentColor" stroke="none" />
-              <circle cx="13" cy="4.5" r="1.6" fill="currentColor" stroke="none" />
-            </svg>
-          </span>
+          <span className="sp__mark" aria-hidden="true" />
           <div className="sp__titles">
             <h1 className="sp__name">Spud</h1>
           </div>
@@ -324,6 +331,8 @@ function Shell() {
         ) : null}
 
         <span className="sp__spacer" />
+
+        <Clock />
 
         <button
           type="button"

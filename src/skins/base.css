@@ -1,0 +1,127 @@
+/* The layout both skins share: three panels side by side, a bar, a status line. */
+
+.console { min-width: min-content; gap: 10px; }
+
+.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.panel--hardware { flex: 5 1 0; min-width: min-content; }
+.panel--virtual { flex: 3.9 1 0; min-width: min-content; }
+.panel--buses { flex: none; }
+
+.panel__title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.panel__icon { width: 16px; height: 16px; flex: none; background: center / contain no-repeat; }
+.panel__name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.panel__note { font-weight: 400; font-size: 10.5px; }
+.panel__count { font-variant-numeric: tabular-nums; }
+
+.panel__body { display: flex; flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
+
+.console__strips {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-height: 0;
+  grid-template-columns: repeat(var(--channels), minmax(72px, 1fr));
+}
+.panel--virtual .console__strips { grid-template-columns: repeat(var(--channels), minmax(112px, 1fr)); }
+.console__bus-panel { padding: 0; background: none; box-shadow: none; border-radius: 0; }
+
+.strip { padding: 6px; }
+.strip__number { font-size: 10px; font-weight: 700; align-self: flex-start; padding: 0 5px; }
+.sp__mark { background: center / contain no-repeat; box-shadow: none; }
+.sp__clock { font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.sp__empty { display: flex; flex-direction: column; align-items: center; }
+.sp__empty::before { content: ""; width: 320px; height: 240px; background: center / contain no-repeat; }
+
+/* ── appearance picker ──────────────────────────────────────────── */
+.skins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.skins__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid var(--hairline-strong);
+  background: var(--panel);
+  color: var(--ink);
+}
+.skins__card[aria-pressed="true"] { outline: 3px solid var(--accent); }
+.skins__card:focus-visible { outline: 3px dashed var(--ink); }
+.skins__preview { display: flex; gap: 5px; height: 74px; padding: 8px; }
+.skins__preview i { flex: 1; }
+.skins__preview--liminal { background: #008080; }
+.skins__preview--liminal i { background: linear-gradient(#08077b 0 12px, #c0c0c0 12px); }
+.skins__preview--field { background: #abb5ba; }
+.skins__preview--field i { background: linear-gradient(#232424 0 12px, #101710 12px 44px, #f7bd26 44px); }
+.skins__name { font-weight: 700; font-size: 13px; }
+.skins__note { font-size: 11px; line-height: 1.4; color: var(--ink-3); }
+
+.knob, .knob__cap { border-radius: 50%; }
+:root[data-skin] :is(.strip__eq, .strip__apps) { border-radius: 0; }
+
+.skins__preview--hifi { background: #666; }
+.skins__preview--hifi i { background: linear-gradient(#e8e8e8 0 12px, #000 12px 44px, #b8b8b8 44px); }
+
+/* The dialogs' own buttons and switch, in whichever skin is on. */
+:root[data-skin] [role="dialog"] button.group > span.relative { border-color: var(--hairline-strong); background: var(--panel); color: var(--ink); }
+:root[data-skin] .sp__link { color: var(--accent); }
+
+/* The app list scrolls inside its box instead of being cut off. */
+.strip__apps { min-height: 0; flex: 0 1 auto; overflow-y: auto; }
+
+/* ── the window's smaller sizes (minimum 1020 x 640) ────────────── */
+@media (max-width: 1239px) {
+  :root[data-skin] .sp__body { padding-inline: 4px; }
+  .console { gap: 6px; }
+  .panel__body { padding: 3px; }
+  .panel__title { padding: 0 5px; }
+  .panel__note { display: none; }
+  .console__strips { gap: 3px; grid-template-columns: repeat(var(--channels), minmax(56px, 1fr)); }
+  .panel--virtual .console__strips { grid-template-columns: repeat(var(--channels), minmax(96px, 1fr)); }
+  .console__bus-panel { grid-template-columns: repeat(8, 34px); gap: 3px; }
+  :root[data-skin] .strip { padding: 3px; }
+  :root[data-skin] .strip__label { letter-spacing: 0; font-size: 10px; }
+  .strip__routes { gap: 1px; }
+  :root[data-skin] :is(.route, .bus__device) { font-size: 9px; padding-inline: 0; }
+  .strip__body, .bus__body { gap: 3px; }
+  .fader { min-width: 18px; }
+}
+@media (max-height: 720px) {
+  :root[data-skin] .sp__bar { height: 36px; }
+  .sp__mark { max-height: 28px; max-width: 28px; }
+  .strip, .bus { gap: 3px; }
+  .strip__apps { max-height: 84px; }
+  .app-row { row-gap: 0; }
+  .knob { width: 24px; height: 24px; }
+  .knob__label { display: none; }
+  .bus__device { height: 32px; }
+  .strip__body { min-height: 60px; }
+  .bus__body { min-height: 60px; }
+}
+
+/* The dialogs' secondary text is a fixed grey in the component; it has to read on every skin. */
+:root[data-skin] [role="dialog"] p { color: var(--ink-3); }
+:root[data-skin="liminal"] [role="dialog"] > div:first-child p { color: #fff; }
+
+.skins__preview--xbox { background: #000 url("@/assets/skins/xbox/hero.png") center / contain no-repeat; image-rendering: pixelated; }
+.skins__preview--xbox i { display: none; }
+.skins__preview--ps2 { background: #000 url("@/assets/skins/ps2/hero.png") center / contain no-repeat; image-rendering: pixelated; }
+.skins__preview--ps2 i { display: none; }
+.skins__preview--forever { background: #000 url("@/assets/skins/forever/hero.png") center / contain no-repeat; image-rendering: pixelated; }
+.skins__preview--forever i { display: none; }
+.skins__preview--memorial { background: #000 url("@/assets/skins/memorial/hero.png") center / contain no-repeat; image-rendering: pixelated; }
+.skins__preview--memorial i { display: none; }
+.skins__preview--tetris { background: #000 url("@/assets/skins/tetris/hero.png") center / contain no-repeat; image-rendering: pixelated; }
+.skins__preview--tetris i { display: none; }

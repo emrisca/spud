@@ -1,0 +1,12 @@
+© 2002 By Will Mooney
+
+Expensive Hi-Fi
+
+Version:
+Date Completed: September 30, 2002
+Contact: wsmooney@hotmail.com
+
+To activate posbar: rename "posbar2" to "posbar".
+Sprites in this folder are cropped from the Winamp skin "Expensive Hi-Fi" by Will Mooney (2002).
+https://skins.webamp.org/skin/96a602e297c1516a3a6846fa0ff47fb0/ExpensiveHi-Fi.wsz
+No licence ships with the skin. The artwork remains its author's.

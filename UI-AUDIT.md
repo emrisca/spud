@@ -1,5 +1,8 @@
 # UI and UX audit
 
+> Historical: this audit predates the skins. The palette, its sliders and the
+> Appearance preview it describes have been removed.
+
 Run against [skills/ui-design.md](../../skills/ui-design.md), its gate table
 [ui-gates.md](../../skills/references/ui-gates.md), and `scripts/ui-lint.py`.
 Judged on the running dev server, from lint output and from measurements of the

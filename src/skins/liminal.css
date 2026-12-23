@@ -1,0 +1,81 @@
+/* Liminal Desk, after the Skull theme liminalspacess111: a late-90s desktop. */
+
+:root[data-skin="liminal"] {
+  --bezel: #008080;
+  --panel: #c0c0c0;
+  --well: #c0c0c0;
+  --sub: #d4d4d4;
+  --ink: #111111;
+  --ink-2: #222222;
+  --ink-3: #3c3c3c;
+  --accent: #000080;
+  --accent-soft: #b8c4e8;
+  --moss: #006400;
+  --flag: #a00000;
+  --hairline: #808080;
+  --hairline-strong: #404040;
+  --font-sans: "MS Sans Serif", "Microsoft Sans Serif", Tahoma, sans-serif;
+  --font-mono: "Lucida Console", "Courier New", monospace;
+  --raised: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+  --sunken: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
+  --shadow-lift: var(--raised);
+  --shadow-row: var(--raised);
+  --shadow-cap: var(--raised);
+  --shadow-well: var(--sunken);
+  color-scheme: light;
+}
+
+[data-skin="liminal"] body { -webkit-font-smoothing: none; }
+[data-skin="liminal"] .sp { padding: 0; gap: 0; background: #008080 url("@/assets/skins/liminal-wallpaper.svg") center / cover; }
+
+/* The bar drops to the bottom and becomes the taskbar. */
+[data-skin="liminal"] .sp__bar { order: 3; height: 36px; border-radius: 0; padding: 0 4px; gap: 6px; background: #c0c0c0; box-shadow: inset 0 1px #dfdfdf, inset 0 2px #fff; }
+[data-skin="liminal"] .sp__brand { height: 28px; padding: 0 12px 0 6px; box-shadow: var(--raised); }
+[data-skin="liminal"] .sp__mark { width: 20px; height: 20px; background-image: url("@/assets/skins/liminal-mark.svg"); image-rendering: pixelated; }
+[data-skin="liminal"] .sp__name { font-size: 13px; font-weight: 700; }
+[data-skin="liminal"] .sp__pill { height: 26px; border-radius: 0; box-shadow: var(--sunken); }
+[data-skin="liminal"] button.sp__pill--failed { box-shadow: var(--raised); }
+[data-skin="liminal"] .sp__clock { display: flex; align-items: center; height: 28px; padding: 0 12px; box-shadow: var(--sunken); }
+[data-skin="liminal"] .sp__icon { order: -1; border-radius: 0; box-shadow: var(--raised); height: 28px; }
+[data-skin="liminal"] .sp__icon:active { box-shadow: var(--sunken); }
+[data-skin="liminal"] .sp__body { padding: 8px; }
+[data-skin="liminal"] .sp__foot { order: 2; margin: 0; padding: 3px 10px; color: #fff; background: #005f5f; }
+
+[data-skin="liminal"] .panel { padding: 3px; background: #c0c0c0; box-shadow: var(--raised), 2px 2px 0 #0006; }
+[data-skin="liminal"] .panel__title { color: #fff; background: linear-gradient(90deg, #08077b, #1084d0); }
+[data-skin="liminal"] .panel__icon { image-rendering: pixelated; }
+[data-skin="liminal"] .panel--hardware .panel__icon { background-image: url("@/assets/skins/liminal-mic.svg"); }
+[data-skin="liminal"] .panel--virtual .panel__icon { background-image: url("@/assets/skins/liminal-cable.svg"); }
+[data-skin="liminal"] .panel--buses .panel__icon { background-image: url("@/assets/skins/liminal-speaker.svg"); }
+[data-skin="liminal"] .panel__count { min-width: 16px; text-align: center; color: #111; background: #c0c0c0; box-shadow: var(--raised); }
+
+[data-skin="liminal"] :is(.strip, .bus) { border-radius: 0; }
+[data-skin="liminal"] .strip { background: #c0c0c0; box-shadow: inset 0 0 0 1px #808080, inset 0 0 0 2px #fff; }
+[data-skin="liminal"] .strip__number { color: #fff; background: #000080; }
+[data-skin="liminal"] :is(.mini, .route, .chip, .bus__device, .bus__key, .app-row__mute) { border-radius: 0; box-shadow: var(--raised); background: #c0c0c0; color: #111; }
+[data-skin="liminal"] :is(.mini, .route, .chip)[aria-pressed="true"] { box-shadow: var(--sunken); background: #fff; color: #000080; font-weight: 700; }
+[data-skin="liminal"] .route[aria-pressed="true"] { background: #000080; color: #fff; }
+[data-skin="liminal"] .route--virtual[aria-pressed="true"] { background: #006400; color: #fff; }
+[data-skin="liminal"] .mini--mute[aria-pressed="true"] { background: #a00000; color: #fff; }
+[data-skin="liminal"] .mini--solo[aria-pressed="true"] { background: #ffef7a; color: #111; }
+[data-skin="liminal"] .route:disabled { box-shadow: none; background: none; color: #555; }
+[data-skin="liminal"] .bus__key--virtual { color: #fff; background: #006400; }
+[data-skin="liminal"] :is(.strip__readout, .bus__db) { background: #fff; color: #111; box-shadow: var(--sunken); padding: 3px 0; }
+[data-skin="liminal"] :is(.meter, .fader__slot) { border-radius: 0; background: #000; }
+[data-skin="liminal"] .meter__mask { background: #000; }
+[data-skin="liminal"] .meter__column { background: linear-gradient(to top, #00e000 0 62%, #ffe000 62% 84%, #ff2020 84%); }
+[data-skin="liminal"] .meter::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to top, transparent 0 4px, #000 4px 6px); }
+[data-skin="liminal"] .fader__fill { border-radius: 0; background: #1084d0; }
+[data-skin="liminal"] .fader__thumb { height: 16px; border-radius: 0; background: #c0c0c0; box-shadow: var(--raised); }
+[data-skin="liminal"] .fader__thumb span { top: 7px; background: #000080; }
+[data-skin="liminal"] .knob__cap { background: #c0c0c0; box-shadow: var(--raised); }
+
+[data-skin="liminal"] .sp__empty { background: #c0c0c0; box-shadow: var(--raised); margin: auto; padding: 20px; }
+[data-skin="liminal"] .sp__empty::before { background-image: url("@/assets/skins/liminal-empty.svg"); }
+
+[data-skin="liminal"] [role="dialog"] { border: 0; border-radius: 0; padding: 3px; background: #c0c0c0; color: #111; box-shadow: var(--raised), 4px 4px 0 #0007; }
+[data-skin="liminal"] [role="dialog"] > div:first-child { flex-wrap: wrap; align-items: center; padding: 3px 4px; background: linear-gradient(90deg, #08077b, #1084d0); }
+[data-skin="liminal"] [role="dialog"] h2 { font-size: 13px; font-weight: 700; color: #fff; }
+[data-skin="liminal"] [role="dialog"] > div:first-child p { color: #fff; }
+[data-skin="liminal"] [role="dialog"] > div:first-child > button { margin: 0; border-radius: 0; background: #c0c0c0; color: #111; box-shadow: var(--raised); }
+[data-skin="liminal"] .panel__icon { background-color: #c0c0c0; }
